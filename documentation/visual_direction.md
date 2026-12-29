@@ -30,24 +30,30 @@ peaceful landscape. The viewer should feel that **they** are the knight: a real 
 | Forest | Dark evergreen |
 | Sky and highest summits | Subtle peach, pink and gold |
 
-The knight lies in cold open shade. Low sun reaches only the clouds and summits, so warmth is always far away.
+The knight falls in cold open shade, with warmth only on clouds and summits. As his breathing fades, the last sun reaches
+the snow around him.
 
 ## Landscape (to be preserved)
 
 One dominant summit over a frozen lake, lower ridges falling away on both sides, dense pines, mist between the ridges,
-broken cloud, gentle snowfall. Enormous scale and isolation.
+broken cloud, gentle snowfall. Fog drifts through the valley, between the trees and over his slope. Enormous scale and isolation.
 
 ## Knight
 
-- A realistically built adult in heavy, used plate armour: scratches, grime, a little rust, settled snow.
-- Dark wool, leather straps and mail beneath the plate. No oversized fantasy shapes or ornament.
-- **Three arrows**, always recognisable, with wooden shafts and worn goose feathers (grey, white, russet). They sit in
-  dented, torn steel and are never enlarged for the camera.
-- Blood is restrained: soaked around the wounds, thin runs, a few drops in the snow.
+Only what his own eyes can reach is modelled: chest, arms, gauntlets, waist, legs and feet. No helmet, face or back.
+
+- Dark, burnished plate with tarnish and scratches. Natural proportions.
+- **Engraved scrollwork** with blackened recesses on chest, shoulders, elbows, knees and feet.
+- **Aged brass** on edges, chevron, cuffs, rivets and toes.
+- Dark leather scales shaped like feathers over rust-brown mail.
+- **Crimson braided cord** from collar to thigh. Its partner on the other side was severed by an arrow.
+- Inspired by a reference supplied by the director. The ornament and shapes here are original.
+- **Three arrows**, always recognisable, with wooden shafts and worn goose feathers. Never enlarged for the camera.
+- Blood is restrained: around the wounds, in the engraving, and along his footprints.
 
 ## Format
 
-Portrait 9:16, 1080 x 1920, composed for vertical viewing throughout.
+Widescreen 16:9, 1920 x 1080. An arrow stays in frame against the mountain until the end.
 
 ## Sound
 

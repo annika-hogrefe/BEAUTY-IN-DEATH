@@ -1,39 +1,21 @@
 # Animation timeline
 
-Target length: 20 to 25 seconds at 24 fps, one continuous take.
+24 seconds at 24 fps, one continuous take.
 
-## Intended sequence
-
-Timings are a starting point, to be settled in the next preview.
-
-| Time (approx.) | Beat | What he sees and feels |
+| Time | Beat | What he sees |
 |---|---|---|
-| 0-4 s | **The arrows** | Upright, looking down. Three arrows in his chest. A trembling hand tries to touch the wounds. Heavy breath. |
-| 4-6 s | **Losing balance** | The hand weakens. He sways. His knees buckle and his legs come into the lower frame. |
-| 6-8.5 s | **The collapse** | The body falls, weak and uncontrolled. One arm reaches out to catch himself. The view drops with his head. |
-| 8.5-10 s | **Impact** | He hits the snow. Snow is thrown up and displaced. The view jolts, then settles. |
-| 10-12 s | **Stillness** | He lies where he fell, trying to breathe. |
-| 12-16 s | **Lifting his head** | A small, weak movement towards the sky. A tilted horizon slowly levels. |
-| 16-22 s | **The last view** | Mountains, frozen lake, warm light. Breaths grow faint and far apart. The movement fades to stillness. |
-
-Camera, head, arms and legs must all take part in the same physical movement. The camera never moves on its own.
-
-## Currently in the code
-
-An earlier 21-second version **without a collapse**. He is already lying back against the snow in the first frame.
-
-| Time | What happens |
-|---|---|
-| 0-6 s | Looks down at the arrows, hand resting on his chest |
-| 6-8 s | Hand slides off into the snow |
-| 8-14.5 s | Gaze moves off the body and rises; horizon tilts and levels |
-| 14.5-21 s | Final view; ten breaths in all, the last beginning at 18.1 s |
+| 0-4.7 s | **The arrows** | Upright, looking down. Three shafts in his chest, a trembling hand closed around one, footprints and blood in the snow. |
+| 4.7-5.3 s | **Losing balance** | The hand lets go. One stumbling step. |
+| 5.3-6.3 s | **The knees give way** | His legs fold into view, shaking. The left hand grips his thigh. |
+| 6.3-6.9 s | **The fall** | He drops backwards to his right. He lands sitting at 6.78 s; the reaching hand strikes the snow at 6.86 s. |
+| 6.9-7.7 s | **Collapse** | The arm gives way. Shoulder at 7.52 s, head jolt at 7.66 s. Snow flies, the horizon tilts. |
+| 7.7-12 s | **Stillness** | He looks at his body and the arrows, and fights for breath. |
+| 12-16 s | **Lifting his gaze** | A weak movement. The tilted horizon slowly levels. |
+| 13.4-17.3 s | **Last light** | Low sun reaches the slope around him. |
+| 16-24 s | **The last view** | Mountains, frozen lake, drifting fog. The last breath begins at 20.4 s. |
 
 ## Where timing lives
 
-- Gaze: table `K` in `src/animation/camera.py`
-- Breaths: table `BREATHS` in `src/animation/breathing.py` (picture and sound)
-- Hand: `hand_poses` in `src/animation/body.py`
-- Heartbeat, wind and armour sounds: `src/audio/soundscape.py`
-- Total length: `duration_seconds` in `project_config.json`. The tables hold fixed times, so a new length also needs new
-  key times.
+`src/animation/collapse.py` holds the whole performance: contact times, weight, lean, gaze, feet, breaths and light. Hand
+poses are in `src/animation/body.py`. Camera, snow, cords, breath vapour and most sounds follow from these. Heartbeat, wind
+and a few armour sounds have their own times in `src/audio/soundscape.py`.

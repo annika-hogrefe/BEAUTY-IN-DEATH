@@ -1,6 +1,6 @@
 # THREE ARROWS
 
-A short vertical film made entirely with Blender and Python, seen through the eyes of a dying knight.
+A short widescreen film made entirely with Blender and Python, seen through the eyes of a dying knight.
 
 He looks down and sees three arrows in his chest. His legs give way and he collapses into the snow. With the last of his
 strength he lifts his head, and all he sees is an impossibly beautiful winter landscape.
@@ -16,16 +16,14 @@ strength he lifts his head, and all he sees is an impossibly beautiful winter la
 
 | Area | Status |
 |---|---|
-| Landscape, sky, atmosphere | Working; direction to be preserved |
-| Armour, arrows, materials | Working; design to be preserved, proportions excluded (see below) |
-| Sound | Working; will need re-timing to the collapse |
-| First-person camera | **Needs rework:** not yet attached to a real head and body |
-| Body proportions and rig | **Needs rework:** no underlying skeleton |
-| Hand and arm | **Needs rework:** clips through the chest armour; no arm IK |
-| Physical collapse | **Not built yet** |
-| Final render | Waits until the points above are resolved in a new preview |
+| Landscape, moving clouds, fog | Working |
+| Body, first-person view, collapse, snow contact | Working |
+| Engraved armour, cords and cloth | Working |
+| Sound | Working, timed to the collapse |
+| Low-resolution preview | In review |
+| Final render | Waits for approval of the preview |
 
-The planned sequence is in the [animation timeline](documentation/animation_timeline.md).
+The sequence is described in the [animation timeline](documentation/animation_timeline.md).
 
 ## How it works
 
@@ -34,8 +32,8 @@ textures or audio samples.
 
 1. **Landscape.** An erosion simulation shapes the mountains, clouds are ray-marched, and Cycles renders the far view once
    as a high-dynamic-range panorama.
-2. **Knight.** Armour, arrows, gauntlet and nearby snow are built in Blender, animated in first person, and lit by that
-   same panorama.
+2. **Knight.** A skeleton performs the fall. Armour, cords and nearby snow follow it, the camera sits in its head, and that
+   same panorama lights the scene.
 3. **Finishing.** Motion blur, snowfall, breath vapour, colour grade and synthesised sound are added, and the film is encoded.
 
 More detail in the [technical notes](documentation/technical_notes.md).
@@ -52,11 +50,13 @@ to render.
 ## Generate and render
 
     python src/main.py preview                    # quick low-resolution film
-    python src/main.py final                      # full 1080 x 1920 film (hours without a graphics card)
+    python src/main.py final                      # full 1920 x 1080 film (hours without a graphics card)
     python src/main.py preview --frames 24,150    # single frames as PNG
     python src/main.py preview --stage frames     # run one stage only
     python src/main.py preview --rebuild          # discard cached results first
     python src/main.py preview --blend            # save an editable .blend in blender/
+
+To check the performance for clipping without rendering: `python tests/check_body.py`.
 
 Results already in the cache are reused, so an interrupted render continues where it stopped. **After changing code or
 settings, use `--rebuild`**, or delete the affected files in `output/cache/<quality>/`.
@@ -79,11 +79,12 @@ All main settings (length, frame rate, resolution, render quality, sun position)
     src/
       main.py              runs the stages in order
       scene/               mountains, sky, mist, pines, near snow, lighting, materials
-      character/           armour, arrows, gauntlet joints, assembled knight
-      animation/           gaze, body and hand movement, breathing
+      character/           skeleton and IK, armour, engraving, arrows, assembled knight
+      animation/           the collapse, body solver, camera, breathing, cords, flying snow
       rendering/           render settings; finishing and encoding
       audio/               synthesised sound
       utils/               configuration, files, noise, mesh primitives
+    tests/                 checks for clipping, joint limits and jumps
     blender/               exported .blend files (not tracked)
     assets/                models, textures, references, audio: only if external material is ever added
     output/                previews and final renders (not tracked)
