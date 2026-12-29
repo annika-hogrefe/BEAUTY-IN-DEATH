@@ -130,7 +130,7 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
                 up = cv2.resize(im, (W, H), interpolation=cv2.INTER_LANCZOS4); im = np.maximum(up+.35*(up-cv2.GaussianBlur(up, (0, 0), 1.6*W/im.shape[1])), 0); im[..., 3] = np.clip(up[..., 3], 0, 1); z = cv2.resize(z, (W, H), interpolation=cv2.INTER_NEAREST)
         if mix > 0: i2, z2 = from_still(R); im, z = (i2, z2) if mix >= 1 else (im*(1-mix)+i2*mix, z2)
         seam = cv2.resize(grid(sx_/S*3.1, sy_/S*9., 4.4, 4, 0), (W, H), interpolation=cv2.INTER_LINEAR)        # near snow melts into the far view by distance
-        im[..., 3] *= 1-smooth(9., 17., z+3*seam); im[..., :3] *= 1-smooth(9., 17., z+3*seam)[..., None]
+        ze = cv2.erode(z, np.ones((5, 5), np.uint8)); keep = (1-smooth(9., 17., ze+3*seam))[..., None]; im = im*keep       # edges of near things follow the near thing
         bg = far.view(R, F, W, H, t); fd = float(np.exp(focus_log(t))); soft = .0012*F/fd*.55
         if soft > .4: bg = cv2.GaussianBlur(bg, (0, 0), soft)
         near_alpha = im[..., 3]; im = im[..., :3]+bg*(1-np.clip(im[..., 3:], 0, 1))

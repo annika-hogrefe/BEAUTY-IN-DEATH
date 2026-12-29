@@ -17,6 +17,7 @@ def tube(C, r, k=12, caps=True):
     T, U, V = frames(D); a = np.arange(k)*2*np.pi/k
     return gridmesh(C[:, None]+r[:, None, None]*(np.cos(a)[None, :, None]*U[:, None]+np.sin(a)[None, :, None]*V[:, None]), True)
 def join(parts):
-    V = []; F = []; n = 0
-    for v, f in parts: V.append(v); F.append(f+n); n += len(v)
-    return np.concatenate(V), np.concatenate(F)
+    """Merge meshes. A part may carry a third array of decoration (see character/ornament.py); parts without it count as plain."""
+    V, F, A, n, any_ = [], [], [], 0, any(len(p) > 2 for p in parts)
+    for p in parts: V.append(p[0]); F.append(p[1]+n); n += len(p[0]); A.append(p[2] if len(p) > 2 else np.zeros((len(p[0]), 4)))
+    out = np.concatenate(V), np.concatenate(F); return out+(np.concatenate(A),) if any_ else out

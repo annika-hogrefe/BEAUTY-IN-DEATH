@@ -18,16 +18,18 @@ STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'distance.exr
 
 
 def knight_scene(quality, hold=False):
-    """The complete first-person scene, ready to render, and the function that places flying snow for a given time."""
+    """The complete first-person scene, ready to render, and the function that places flying snow, cords and cloth for a given time."""
     import bpy
     from animation.camera import animate_camera
-    from character.knight import animate_knight, build_knight
+    from character.knight import animate_knight, build_knight, hang_cords
     from rendering.render_setup import configure_knight
     from scene.lighting import last_light, light_knight
     from scene.snow_bed import build_snow_bed
     q = CONFIG['quality'][quality]
     bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
-    knight = build_knight(); update = build_snow_bed(q['subsurface_snow'])
+    knight = build_knight(); snow = build_snow_bed(q['subsurface_snow']); drape = hang_cords(knight)
+
+    def update(t): snow(t); drape(t)
     animate_camera(scene); animate_knight(knight); light_knight(scene, quality); last_light(scene); configure_knight(scene, q, hold)
     return scene, update
 

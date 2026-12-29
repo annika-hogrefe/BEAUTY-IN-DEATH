@@ -89,7 +89,9 @@ def new_material(name):
 
 def new_object(name, vf, mat, parent=None, smooth=True, attrs=None):
     """Mesh object from (vertices, quads), with optional per-vertex float attributes for the shaders."""
-    v, f = vf; me = bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co', np.asarray(v, np.float32).ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index', np.asarray(f, np.int32).ravel())
+    v, f = vf[:2]; attrs = dict(attrs or {})
+    if len(vf) > 2: attrs.update(zip(('trim', 'orn', 'ou', 'ov'), vf[2].T))
+    me = bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co', np.asarray(v, np.float32).ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index', np.asarray(f, np.int32).ravel())
     me.polygons.add(len(f)); me.polygons.foreach_set('loop_start', np.arange(0, f.size, 4, dtype=np.int32)); me.polygons.foreach_set('use_smooth', np.full(len(f), smooth)); me.materials.append(mat)
     for k, a in (attrs or {}).items(): me.attributes.new(k, 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(a, np.float32).ravel())
     me.update(calc_edges=True); me.validate(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o.parent = parent; return o

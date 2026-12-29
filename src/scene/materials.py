@@ -1,5 +1,8 @@
 """Every procedural material in the film: far landscape first, then the knight and the snow around him."""
-from utils.helpers import new_material
+import os
+import bpy
+from character.ornament import TILE, scrollwork
+from utils.helpers import new_material, project_path
 
 
 # ---------------------------------------------------------------- far landscape
@@ -69,10 +72,18 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     scr = N.math('MAXIMUM', N.math('MAXIMUM', hs[0], hs[1]), hs[2]); scr = N.math('MULTIPLY', scr, N.step(N.noise(P, 21, 3), .42, .6))
     cav = N('NewGeometry').outputs['Pointiness']
     grime = N.math('MAXIMUM', N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .55)), .80, 1.02), N.step(cav, .497, .47))
-    col = N.mix(grime, (.285*dark, .30*dark, .325*dark, 1), (.060, .055, .052, 1)); col = N.mix(scr, col, (.68, .70, .73, 1))
+    burn = N.step(N.noise(P, 8, 4, .55), .36, .66); col = N.mix(burn, (.125*dark, .125*dark, .130*dark, 1), (.35*dark, .355*dark, .365*dark, 1)); col = N.mix(grime, col, (.050, .040, .034, 1)); col = N.mix(scr, col, (.68, .70, .73, 1))
     rust = N.step(N.math('ADD', N.math('MULTIPLY', grime, .4), N.noise(P, 46, 7, .7)), .86, 1.02); col = N.mix(N.math('MULTIPLY', rust, .75), col, (.115, .048, .022, 1))
     ro = N.math('ADD', N.math('ADD', .33, N.math('MULTIPLY', mid, .22)), N.math('MULTIPLY', grime, .26)); met = N.math('SUBTRACT', 1., N.math('MULTIPLY', rust, .8))
     ht = N.math('ADD', N.math('ADD', N.math('MULTIPLY', mid, .5), N.math('MULTIPLY', scr, -.35)), N.math('MULTIPLY', fine, .10)); bmp = N('Bump', {'Strength': .30, 'Distance': .0012, 'Height': ht}).outputs[0]
+    # brass edges and blackened scrollwork (see character/ornament.py)
+    at = lambda k: N('Attribute', attribute_name=k).outputs['Fac']; brass = N.step(at('trim'), 0., .0005); panel = N.step(at('orn'), 0., .0005)
+    img = N('TexImage', {'Vector': N('CombineXYZ', {0: N.math('DIVIDE', at('ou'), TILE), 1: N.math('DIVIDE', at('ov'), TILE)}).outputs[0]}, interpolation='Cubic'); img.image = bpy.data.images.load(scrollwork(os.path.join(project_path('cache', 'ornament.png'))), check_existing=True); img.image.colorspace_settings.name = 'Non-Color'
+    rel = img.outputs[0]; ground = N.math('MULTIPLY', panel, N.step(rel, .52, .22)); high = N.math('MULTIPLY', panel, N.step(rel, .55, .85))
+    gold = N.mix(N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .6)), .60, .95), (.50, .36, .17, 1), (.135, .085, .045, 1)); gold = N.mix(N.math('MULTIPLY', scr, .6), gold, (.86, .70, .38, 1))
+    col = N.mix(brass, col, gold); col = N.mix(N.math('MULTIPLY', high, .28), col, N.mix(brass, (.62, .64, .68, 1), (.84, .66, .34, 1))); col = N.mix(N.math('MULTIPLY', ground, .70), col, (.034, .030, .028, 1))
+    ro = N.math('ADD', ro, N.math('SUBTRACT', N.math('MULTIPLY', ground, .30), N.math('MULTIPLY', high, .10)))
+    lift = N.math('ADD', N.math('MULTIPLY', brass, .0010), N.math('MULTIPLY', N.math('MULTIPLY', panel, rel), .0018)); bmp = N('Bump', {'Strength': 1., 'Distance': 1., 'Height': lift, 'Normal': bmp}).outputs[0]
     b = N('BsdfPrincipled', {'Base Color': col, 'Metallic': met, 'Roughness': ro, 'Normal': bmp}); sh = frost(N, b.outputs[0], P, lo, amt)
     if wounds:
         w = N('Attribute', attribute_name='wound').outputs['Fac']; bl = N('Attribute', attribute_name='blood').outputs['Fac']; bf = N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 160, 4), .5), .5)), .30, .62)
@@ -88,10 +99,10 @@ def cloth(name, col, lo=.86, sc_=900):
     c = N.mix(N.noise(P, 25, 5), tuple(.55*x for x in col)+(1,), tuple(1.5*x for x in col)+(1,)); N.out(frost(N, N('BsdfPrincipled', {'Base Color': c, 'Roughness': .92, 'Sheen Weight': .25, 'Normal': bmp}).outputs[0], P, lo), (col, 0., .9)); return m
 
 
-def leather():
-    m, N = new_material('GloveLeather'); P = N('TexCoord').outputs['Object']; v = N('TexVoronoi', {'Vector': P, 'Scale': 620.}, feature='DISTANCE_TO_EDGE').outputs[0]
+def leather(name='GloveLeather', dark=(.020, .012, .008), light=(.060, .036, .022)):
+    m, N = new_material(name); P = N('TexCoord').outputs['Object']; v = N('TexVoronoi', {'Vector': P, 'Scale': 620.}, feature='DISTANCE_TO_EDGE').outputs[0]
     bmp = N('Bump', {'Strength': .5, 'Distance': .0008, 'Height': N.math('ADD', N.step(v, 0, .12), N.noise(P, 90, 5))}).outputs[0]
-    N.out(N('BsdfPrincipled', {'Base Color': N.mix(N.noise(P, 40, 5), (.020, .012, .008, 1), (.060, .036, .022, 1)), 'Roughness': .58, 'Normal': bmp}).outputs[0]); return m
+    N.out(N('BsdfPrincipled', {'Base Color': N.mix(N.step(N.noise(P, 60, 7, .7), .30, .70), dark+(1,), light+(1,)), 'Roughness': .52, 'Normal': bmp}).outputs[0]); return m
 
 
 def arrow_wood():
@@ -117,6 +128,11 @@ def near_snow(subsurface=True):
     c = N.mix(N.math('MULTIPLY', N.noise(P, 5, 5), .30), SNOW, (.66, .73, .82, 1)); c = N.mix(N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 190, 4), .5), .7)), .35, .75), c, (.16, .008, .008, 1))
     s = N('BsdfPrincipled', {'Base Color': c, 'Roughness': N.mix(sp, (.62, .62, .62, 1), (.12, .12, .12, 1)), 'Subsurface Weight': .35 if subsurface else 0., 'Subsurface Radius': (.012, .018, .026), 'Subsurface Scale': 1., 'Specular IOR Level': .35, 'Normal': bmp}).outputs[0]
     N.out(s, ((.76, .81, .87), 0., .7)); return m
+
+
+def mail_steel():
+    """Rust-browned rings."""
+    m, N = new_material('MailSteel'); P = N('TexCoord').outputs['Object']; r = N.step(N.noise(P, 50, 6, .7), .38, .62); N.out(N('BsdfPrincipled', {'Base Color': N.mix(r, (.20, .165, .145, 1), (.105, .052, .032, 1)), 'Metallic': N.math('SUBTRACT', 1., N.math('MULTIPLY', r, .55)), 'Roughness': .46}).outputs[0], ((.12, .09, .075), .7, .5)); return m
 
 
 def sinew():
