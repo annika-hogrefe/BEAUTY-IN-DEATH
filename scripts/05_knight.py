@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from common import *; import motion as M, knight_geo as G, exr
 from noise import grid
 import cv2
-ap = argparse.ArgumentParser(); ap.add_argument('--size', default='360x640'); ap.add_argument('--spp', type=int, default=32); ap.add_argument('--frames', default='0'); ap.add_argument('--plate', default=''); ap.add_argument('--out', default='frames'); ap.add_argument('--save', action='store_true'); ap.add_argument('--fast', action='store_true'); ap.add_argument('--noblur', action='store_true'); ap.add_argument('--thr', type=float, default=.04); ap.add_argument('--threads', type=int, default=0)
+ap = argparse.ArgumentParser(); ap.add_argument('--size', default='360x640'); ap.add_argument('--spp', type=int, default=32); ap.add_argument('--frames', default='0'); ap.add_argument('--plate', default=''); ap.add_argument('--out', default='frames'); ap.add_argument('--save', action='store_true'); ap.add_argument('--still', action='store_true', help='one wide frame at 18 s that the final hold is cut from'); ap.add_argument('--crop', help='x0,x1,y0,y1 fractions, y up'); ap.add_argument('--fast', action='store_true'); ap.add_argument('--noblur', action='store_true'); ap.add_argument('--thr', type=float, default=.04); ap.add_argument('--threads', type=int, default=0)
 A = ap.parse_args(); t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; W, H = map(int, A.size.split('x'))
 sc.render.fps = M.FPS; sc.frame_start = 0; sc.frame_end = M.NF-1
@@ -58,7 +58,7 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     b = N('BsdfPrincipled', {'Base Color': col, 'Metallic': met, 'Roughness': ro, 'Normal': bmp}); sh = frost(N, b.outputs[0], P, lo, amt)
     if wounds:
         w = N('Attribute', attribute_name='wound').outputs['Fac']; bl = N('Attribute', attribute_name='blood').outputs['Fac']; bf = N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 160, 4), .5), .5)), .30, .62)
-        blood = N('BsdfPrincipled', {'Base Color': N.mix(N.step(mid, .4, .6), (.060, .0032, .0028, 1), (.022, .0015, .0014, 1)), 'Roughness': .22, 'Specular IOR Level': .6, 'Normal': bmp})
+        blood = N('BsdfPrincipled', {'Base Color': N.mix(N.step(mid, .4, .6), (.105, .0045, .0035, 1), (.034, .0018, .0016, 1)), 'Roughness': .34, 'Specular IOR Level': .22, 'Normal': bmp})
         raw = N('BsdfPrincipled', {'Base Color': (.62, .64, .67, 1), 'Metallic': 1., 'Roughness': .33, 'Normal': bmp}); hole = N('BsdfDiffuse', {0: (.004, .002, .002, 1)})
         sh = N.shmix(N.math('MULTIPLY', N.step(w, .0125, .0095), .8), sh, raw.outputs[0]); sh = N.shmix(N.math('MULTIPLY', bf, .93), sh, blood.outputs[0]); sh = N.shmix(N.step(w, .0066, .0054), sh, hole.outputs[0])
     N.out(sh, ((.27, .28, .30), .9, .38)); return m
@@ -71,10 +71,10 @@ def leather_mat():
     bmp = N('Bump', {'Strength': .5, 'Distance': .0008, 'Height': N.math('ADD', N.step(v, 0, .12), N.noise(P, 90, 5))}).outputs[0]
     N.out(N('BsdfPrincipled', {'Base Color': N.mix(N.noise(P, 40, 5), (.020, .012, .008, 1), (.060, .036, .022, 1)), 'Roughness': .58, 'Normal': bmp}).outputs[0]); return m
 def wood_mat():
-    m, N = nodes('AshShaft'); P = N('TexCoord').outputs['Object']; g = N.noise(N.map(P, (900, 900, 16)), 1., 5, .6); d = N.noise(P, 30, 4)
-    c = N.mix(N.step(g, .36, .66), (.120, .062, .028, 1), (.40, .255, .135, 1)); c = N.mix(N.math('MULTIPLY', N.step(d, .5, .68), .6), c, (.075, .046, .028, 1))
+    m, N = nodes('AshShaft'); P = N('TexCoord').outputs['Object']; g = N.noise(N.map(P, (1500, 1500, 13)), 1., 4, .55); d = N.noise(P, 30, 4)
+    c = N.mix(N.step(g, .25, .78), (.215, .128, .064, 1), (.40, .262, .145, 1)); c = N.mix(N.math('MULTIPLY', N.step(d, .5, .68), .6), c, (.075, .046, .028, 1))
     z = N('SeparateXYZ', {0: P}).outputs[2]; c = N.mix(N.step(N.math('ADD', z, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 130, 3), .5), .05)), .040, .012), c, (.045, .004, .003, 1))
-    N.out(N('BsdfPrincipled', {'Base Color': c, 'Roughness': .52, 'Normal': N('Bump', {'Strength': .35, 'Distance': .0006, 'Height': g}).outputs[0]}).outputs[0]); return m
+    N.out(N('BsdfPrincipled', {'Base Color': c, 'Roughness': .52, 'Normal': N('Bump', {'Strength': .18, 'Distance': .0003, 'Height': g}).outputs[0]}).outputs[0]); return m
 def feather_mat(name, a, b):
     m, N = nodes(name); P = N('TexCoord').outputs['Object']; X = N('SeparateXYZ', {0: P}); r = N('VectorMath', {0: N('CombineXYZ', {0: X.outputs[0], 1: X.outputs[1]}).outputs[0]}, operation='LENGTH').outputs['Value']; z = X.outputs[2]
     t = N.math('SUBTRACT', z, N.math('MULTIPLY', r, 1.15)); barb = N('TexNoise', {'W': N.math('MULTIPLY', t, 1500.), 'Scale': 1., 'Detail': 3.}, noise_dimensions='1D').outputs[0]
@@ -139,6 +139,15 @@ rough = grid(gx/.07, gy/.07, 8.8, 5, 0); gz += -.085*np.exp(-(dm/.13)**2)+.045*n
 rng = np.random.default_rng(9); bs = np.zeros(gx.shape)     # drops of blood beside him
 for k in range(46):
     c = Rb@np.array([rng.normal(.40, .10), rng.normal(.40, .13), 0]); rad = rng.choice([.0025, .004, .0065, .009], p=[.4, .3, .2, .1]); bs = np.maximum(bs, np.clip(1.6-np.hypot(gx-c[0], gy-c[1])/rad, 0, 1))
+bs[:] = 0; dr = []      # each drop is its own small soaked pit
+for k in range(60):
+    c = Rb@np.array([rng.normal(.40, .10), rng.normal(.42, .13), 0]); rad = rng.choice([.0022, .0035, .0055, .008], p=[.42, .32, .18, .08]); i = np.unravel_index(np.argmin(np.hypot(gx-c[0], gy-c[1])), gx.shape); ph = rng.random()*6
+    a_ = np.linspace(0, 2*np.pi, 22, endpoint=False); q_ = np.linspace(0, 1, 5)[::-1]; rr_ = 1+.16*np.sin(2*a_+ph)+.12*np.sin(5*a_+2*ph)
+    for m_, (ox, oy) in enumerate([(0, 0)]+[tuple(rng.normal(0, 2.2, 2)) for _ in range(2)]):
+        r_ = rad*(1 if m_ == 0 else .28); xx_ = c[0]+ox*rad+np.outer(q_, np.cos(a_)*rr_)*r_; yy_ = c[1]+oy*rad+np.outer(q_, np.sin(a_)*rr_)*r_
+        from scipy.interpolate import griddata
+        w_ = (slice(max(0, i[0]-6), i[0]+7), slice(max(0, i[1]-6), i[1]+7)); zz_ = griddata((gx[w_].ravel(), gy[w_].ravel()), gz[w_].ravel(), (xx_, yy_), 'linear', fill_value=float(gz[i])); dr.append(G.gridmesh(np.stack([xx_, yy_, zz_+.0011+.0010*(1-q_[:, None]**2)], -1), True))
+SB, NSB = nodes('BloodInSnow'); NSB.out(NSB('BsdfPrincipled', {'Base Color': (.115, .005, .005, 1), 'Roughness': .6, 'Specular IOR Level': .2}).outputs[0]); obj('BloodDrops', G.join(dr), SB)
 SN = snow_mat(); V, F = G.gridmesh(np.stack([gx, gy, gz], -1), True); obj('SnowBed', (V, F[:, ::-1]), SN, attrs=dict(rad=RR, blood=bs))
 crumbs = []
 for k in range(520):       # broken crust thrown up around the body
@@ -189,9 +198,11 @@ w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 1024
 
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = A.spp; cy.use_adaptive_sampling = True; cy.adaptive_threshold = A.thr; cy.adaptive_min_samples = 8; cy.max_bounces = 5; cy.diffuse_bounces = 2; cy.glossy_bounces = 3; cy.transparent_max_bounces = 8; cy.sample_clamp_indirect = 4; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.caustics_reflective = cy.caustics_refractive = False
 sc.render.use_persistent_data = True; sc.render.use_motion_blur = not (A.fast or A.noblur); sc.render.motion_blur_shutter = .5
+if A.still: A.frames = '432'; cd.lens = 18/np.tan(np.radians(46)); cd.dof.use_dof = False
+if A.crop: sc.render.use_border = sc.render.use_crop_to_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = map(float, A.crop.split(','))
 if A.threads: sc.render.threads_mode = 'FIXED'; sc.render.threads = A.threads
 sc.render.resolution_x = W; sc.render.resolution_y = H; sc.view_layers[0].use_pass_z = True; s = sc.render.image_settings; s.media_type = 'MULTI_LAYER_IMAGE'; s.file_format = 'OPEN_EXR_MULTILAYER'; s.color_depth = '16'
-if A.save: sc.render.use_motion_blur = True; bpy.ops.wm.save_as_mainfile(filepath=ROOT+'/three_arrows.blend', compress=True)
+if A.save: img.pack(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/three_arrows.blend', compress=True)
 print('built', round(time.time()-t0, 1), flush=True); D = f'{OUT}/{A.out}'; os.makedirs(D, exist_ok=True); todo = []
 for part in A.frames.split(','):
     a, _, st = part.partition(':'); a, _, b = a.partition('-'); todo += range(int(a), int(b or a)+1, int(st or 1))

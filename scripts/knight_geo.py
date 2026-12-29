@@ -53,7 +53,7 @@ def mail(fn, nu, nv, r=.0046, w=.00075):
 
 # --- three wounds: torso coordinates (s, x), direction of the shaft (x, forward, up), visible length
 WOUNDS = [((.130, -.088), (-.17, 1.0, .26), .43), ((.082, .040), (.10, 1.0, .42), .42), ((.205, -.018), (-.05, 1.0, .10), .46)]
-def breastplate(nu=420, nv=420):
+def breastplate(nu=900, nv=800):
     s = np.linspace(-.005, .425, nv); ph = np.radians(np.linspace(-108, 108, nu)); PH, SS_ = np.meshgrid(ph, s); x, n = chest(SS_, PH)
     # neck opening scooped, arm openings cut back
     P = body(SS_, x, n); lift = .035*np.clip(1-SS_/.10, 0, 1)**2*np.abs(np.sin(PH))**2; P = P-lift[..., None]*DN
@@ -65,10 +65,11 @@ def breastplate(nu=420, nv=420):
         ang = np.arctan2(SS_-ws, x-wx); rag = 1+.35*np.sin(ang*3+wx*90)+.2*np.sin(ang*7+1)
         dents -= .0085*np.exp(-(d/.019)**2); dents += .0034*np.exp(-((d-.0075*rag)/.0022)**2)
         # blood: soaked ring then narrow runs following gravity down the plate
-        nz = grid(x*90, SS_*90, wx*50, 4, 0); blood = np.maximum(blood, np.clip(1.5-d/(.0165*(1+1.3*nz))-.2, 0, 1))
-        for q in range(6):
-            x0 = wx+rng.uniform(-.011, .011); L = rng.uniform(.05, .15); wv = x0+np.sign(wx)*(SS_-ws)*rng.uniform(-.15, .75)+.0025*np.sin(SS_*70+q*2)
-            run = np.clip(1.25-np.abs(x-wv)/(.0026+.0014*np.exp(-((SS_-ws-L)/.006)**2)), 0, 1)*(SS_ > ws)*np.clip((ws+L-SS_)/.004, 0, 1); blood = np.maximum(blood, run)
+        nz = grid(x*70, SS_*70, wx*50, 5, 0); blood = np.maximum(blood, np.clip(1.6-d/(.0135*(1+2.2*nz)).clip(.004), 0, 1))
+        for q in range(9):      # fine runs that wander, thin out and end in a bead
+            x0 = wx+rng.uniform(-.013, .013); L = rng.uniform(.02, .13)*rng.random()**.5+.01; e = SS_-ws; wv = x0+np.sign(wx)*e*rng.uniform(-.05, .22)+.004*grid(SS_*38, SS_*0+q*3.3+wx*70, .5, 4, 0)*np.clip(e/.02, 0, 1)
+            wd_ = (.0017*rng.uniform(.5, 1.2))*(1-.55*np.clip(e/L, 0, 1))*(1+.5*grid(SS_*110, SS_*0+q, 1.5, 3, 0))+.0011*np.exp(-((e-L)/.0035)**2)
+            blood = np.maximum(blood, np.clip(1.4-np.abs(x-wv)/wd_, 0, 1)*(e > 0)*np.clip((L+.002-e)/.002, 0, 1))
     for _ in range(16):
         a, b, r, h = rng.uniform(.03, .38), rng.uniform(-.15, .15), rng.uniform(.008, .03), rng.uniform(.0005, .0022); dents -= h*np.exp(-(((SS_-a)**2+(x-b)**2)/r**2))
     dents += .0007*grid(x*22, SS_*22, 4.4, 3, 0)
@@ -193,13 +194,13 @@ def hand_base():
     lea.append(tube(np.array([[0, .02, 0], [0, -.05, 0], [0, -.16, 0]]), [.027, .029, .034], 24))
     n = 5
     for i in range(n):       # metacarpal lames, arched across the back of the hand
-        g = np.linspace(-1, 1, 40); w = np.linspace(0, 1, 7); y0 = .006+i*.0165; hw = .0405+.0018*i
-        P = np.array([[np.array([hw*q, y0+k*.0225, .0205+.0004*(n-i)+.0014*(k > .9)-.0145*np.abs(q)**2.6-.0010*k]) for q in g] for k in w]); steel.append(gridmesh(P)); steel += [dome(P[3, 3], [-1, 0, 1.2], .0021), dome(P[3, -4], [1, 0, 1.2], .0021)]
-    g = np.linspace(-1, 1, 90); w = np.linspace(0, 1, 9)      # knuckle plate embossed over four knuckles
-    steel.append(gridmesh(np.array([[np.array([.0455*q, .0845+k*.0175+.004*(1-q*q), .0195+.0048*np.abs(np.cos(q*np.pi*2))**.7*np.sin(np.pi*(k*.8+.12))-.0145*np.abs(q)**2.8-.003*k]) for q in g] for k in w])))
+        g = np.linspace(-1, 1, 44); y0 = .004+i*.0165; hw = .0405+.0016*i; prof = [(0, 0), (.25, .0007), (.5, .0014), (.75, .0021), (.90, .0028), (.96, .0036), (1., .0034), (1.015, .0024), (.99, .0006)]
+        P = np.array([[np.array([(hw+dz*.6)*q, y0+k*.0235+.0035*(1-q*q), .0208+dz-.0150*np.abs(q)**2.6]) for q in g] for k, dz in prof]); steel.append(gridmesh(P)); steel += [dome(P[2, 4], [-1, 0, 1.0], .0022), dome(P[2, -5], [1, 0, 1.0], .0022)]
+    g = np.linspace(-1, 1, 120); prof = [(0, 0, .2), (.2, .0004, .6), (.4, .0008, .9), (.6, .0010, 1.), (.8, .0008, .85), (.93, .0014, .5), (1., .0012, .35), (1.02, -.0004, .2)]      # knuckle plate, embossed gadlings
+    steel.append(gridmesh(np.array([[np.array([.0450*q, .0865+k*.0175+.0045*(1-q*q), .0205+dz+.0062*e*np.abs(np.cos(q*np.pi*2-0))**1.1*(np.abs(q) < .97)-.0150*np.abs(q)**2.8-.0035*k]) for q in g] for k, dz, e in prof])))
     y = np.linspace(.012, -.135, 40); r = np.interp(y, [-.135, -.06, -.012, .012], [.058, .044, .0335, .0335]); a = np.linspace(-np.pi, np.pi, 72, endpoint=False)
     P = np.array([[np.array([rr*1.04*np.sin(b), yy, rr*.86*np.cos(b)*(1+.05*np.exp(-(b/.15)**2))]) for b in a] for yy, rr in zip(y, r)]); steel.append(gridmesh(P, True))
-    ring = lambda i, t: tube(np.concatenate([P[i], P[i][:2]]), t, 8); steel += [ring(-1, .0026), ring(12, .0012), ring(14, .0012)]
+    ring = lambda i, t: tube(np.concatenate([P[i], P[i][:2]]), t, 8); steel += [ring(-1, .0032), ring(12, .0012), ring(14, .0012)]
     for b in range(6, 72, 12): steel.append(dome(P[33, b], P[33, b]-[0, P[33, b][1], 0], .0030))
-    vam = limb(np.array([0, -.105, 0]), np.array([0, -.285, 0]), .041, .050, Z, bulge=.05); steel.append(vam)
+    vam = limb(np.array([0, -.105, 0]), np.array([0, -.285, 0]), .037, .046, Z, bulge=.05); steel.append(vam)
     return join(lea), join(steel)

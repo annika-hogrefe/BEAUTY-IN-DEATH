@@ -13,7 +13,7 @@ def load(p):
 Kmat = lambda f, w, h: np.array([[f, 0, w/2-.5], [0, -f, h/2-.5], [0, 0, -1.]])      # camera space (looks -Z, Y up) -> pixels
 
 # ---- snowfall: a drifting volume of flakes around his head, wrapped so it never runs out
-rng = np.random.default_rng(21); NFL = 15000; BOX = np.array([9., 12., 8.]); P0 = rng.random((NFL, 3))*BOX; RAD = rng.lognormal(np.log(.0021), .38, NFL).clip(.0008, .0055); FALL = .55+.35*rng.random(NFL); PH = rng.random((NFL, 3))*6.28; FQ = .5+rng.random((NFL, 2))*1.1; AM = .05+.10*rng.random(NFL)
+rng = np.random.default_rng(21); NFL = 17000; BOX = np.array([9., 12., 8.]); P0 = rng.random((NFL, 3))*BOX; RAD = rng.lognormal(np.log(.0024), .40, NFL).clip(.0011, .0062); FALL = .55+.35*rng.random(NFL); PH = rng.random((NFL, 3))*6.28; FQ = .5+rng.random((NFL, 2))*1.1; AM = .05+.10*rng.random(NFL)
 def flakes(t):
     g = .22*np.sin(t*.35)+.10*np.sin(t*.9+1); gi = -.10*np.cos(t*.35)/.35*0  # gust phase kept analytic below
     x = P0[:, 0]+.42*t+.30*np.sin(t*.35)+AM*np.sin(FQ[:, 0]*t*2+PH[:, 0]); y = P0[:, 1]-.16*t+AM*np.sin(FQ[:, 1]*t*2+PH[:, 1]); z = P0[:, 2]-FALL*t+.03*np.sin(3*t+PH[:, 2])
@@ -26,7 +26,7 @@ def splat(img, z, X0, Y0, X1, Y1, D, R, FD, aper, foc, col, gain):
         if d < .22: continue
         r = R[k]/d*foc; coc = aper*foc*abs(1/d-1/FD); rr = np.sqrt(r*r+coc*coc)+.45; L = np.hypot(X1[k]-X0[k], Y1[k]-Y0[k])
         if rr > 70: continue
-        cover = min(1.0, np.pi*r*r/(np.pi*rr*rr))*(2*rr/(2*rr+L)); fade = min(1.0, (d-.22)/.25)*np.exp(-d*.05)
+        cover = min(1.0, np.pi*r*r/(np.pi*rr*rr))*(2*rr/(2*rr+L)); fade = min(1.0, (d-.22)/.25)*np.exp(-d*.20)*1.25
         a = gain*cover*fade
         if a < .004: continue
         e = rr*1.35+1; xa = int(max(0, min(X0[k], X1[k])-e)); xb = int(min(W-1, max(X0[k], X1[k])+e)); ya = int(max(0, min(Y0[k], Y1[k])-e)); yb = int(min(H-1, max(Y0[k], Y1[k])+e)); dx, dy = X1[k]-X0[k], Y1[k]-Y0[k]; q = dx*dx+dy*dy+1e-9
@@ -51,7 +51,7 @@ def vapour(t):
             if age <= 0 or age > 2.6: continue
             st = np.sin(np.pi*((j+.6)/8)**.6); cx = .03+.11*age+.05*np.sin(k*2.1+j); cy = H/W*(1.04-.30*(1-np.exp(-age*1.5))-.055*age); r = .13+.21*age**.7
             a += st*d**1.3*np.exp(-(((GX-cx)/r)**2+((GY-cy)/(r*.85))**2)*1.6)*np.exp(-age*1.35)*min(1, age/.12)
-    n = grid(GX/.20-t*.5, GY/.20+t*1.1, t*.55, 5, 0); return cv2.resize((a*np.clip(.55+1.5*n, 0, 1.4)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)*.30
+    n = grid(GX/.20-t*.5, GY/.20+t*1.1, t*.55, 5, 0); return cv2.resize((a*np.clip(.55+1.5*n, 0, 1.4)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)*.19
 
 def smooth(a, b, x): x = np.clip((x-a)/(b-a), 0, 1); return x*x*(3-2*x)
 yy, xx = np.mgrid[0:H, 0:W]; vr = np.hypot((xx-W/2)/(W/2)*.72, (yy-H/2)/(H/2)); VIG = (1-.30*smooth(.55, 1.35, vr))[..., None].astype(np.float32)
@@ -64,7 +64,7 @@ def grade(a, t):
     L = (a@np.array([.25, .65, .10], np.float32))[..., None]; sat = a-L
     warm = np.clip((a[..., :1]-a[..., 2:])*6-.25, 0, 1)*smooth(.42, .72, L)                         # sunlit peach stays; everything else leans to ice
     cool = np.array([-.036, .002, .036], np.float32)*(1-warm)*(1-.55*smooth(.75, 1., L))*np.minimum(1, L*3.2)
-    a = L+sat*(.90+.38*warm)+cool+np.array([.012, .002, -.012], np.float32)*warm
+    a = L+sat*(.76+.50*warm)+cool+np.array([.012, .002, -.012], np.float32)*warm
     return np.clip(a, 0, 1)
 still = load(A.still) if A.still else None; SFOV = 92.0
 def from_still(R):
@@ -92,7 +92,7 @@ for fr in frames:
     im = im.astype(np.float32).copy(); ta, tb = t-.25/M.FPS, t+.25/M.FPS; (Ra, oa), (Rb, ob) = M.cam_matrix(ta), M.cam_matrix(tb); pa, pb = flakes(ta), flakes(tb)
     xa, ya, da = project(pa, Ra, oa); xb, yb, db = project(pb, Rb, ob); ok = (da > .2) & (db > .2) & (np.abs(pa-pb).max(1) < 1) & (np.maximum(xa, xb) > -80) & (np.minimum(xa, xb) < W+80) & (np.maximum(ya, yb) > -80) & (np.minimum(ya, yb) < H+80); od = np.argsort(-da[ok])
     splat(im, z, *[q[ok][od].astype(np.float64) for q in (xa, ya, xb, yb, da, RAD)], float(np.exp(fd(t))), .0016, F, SC, .95)
-    v = vapour(t)[..., None]; im = im+(np.array([.60, .66, .74], np.float32)-im)*np.clip(v, 0, .55)
+    v = vapour(t)[..., None]; im = im+(np.array([.56, .585, .635], np.float32)-im)*np.clip(v, 0, .55)
     a = grade(im, t); g = np.random.default_rng(fr); gr = cv2.GaussianBlur(g.normal(0, 1, (H, W, 3)).astype(np.float32), (0, 0), .55*max(1, W/1080)); L = a.mean(-1, keepdims=True); a = a+gr*(.021*(1-.55*L))*np.array([1, .9, 1.1], np.float32)*min(1, W/720)
     out = np.clip(a[..., ::-1]*255+.5, 0, 255).astype(np.uint8)
     if A.png: cv2.imwrite(f'{A.png}{fr:04d}.png', out)

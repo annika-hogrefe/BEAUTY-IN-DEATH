@@ -6,7 +6,7 @@ from common import *
 from noise import grid, fbm
 from pine import conifer
 from scipy.ndimage import map_coordinates, gaussian_filter
-PPD = float(sys.argv[1]); SPP = int(sys.argv[2]); TAG = sys.argv[3] if len(sys.argv) > 3 else ''
+PPD = float(sys.argv[1]); SPP = int(sys.argv[2]); TAG = ([a for a in sys.argv[3:] if a[:2] != '--']+[''])[0]
 Q = min(1, PPD/20)
 t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -179,7 +179,7 @@ s.file_format = 'OPEN_EXR_MULTILAYER'; s.color_depth = '32'
 sc.render.filepath = OUT+f'/land{TAG}.exr'
 if '--save' in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=ROOT+'/landscape.blend', compress=True)
 print('built', time.time()-t0, flush=True)
-bpy.ops.render.render(write_still=True); print('rendered', time.time()-t0, flush=True)
+if '--dist-only' not in sys.argv: bpy.ops.render.render(write_still=True); print('rendered', time.time()-t0, flush=True)
 # distance pass (km) for the atmosphere stage
 m, nt, N = nodes('Dist'); d = N('VectorMath', {0: N('NewGeometry').outputs['Position'], 1: (0, 0, EYE_Z)}, operation='DISTANCE').outputs['Value']
 N('OutputMaterial', {0: N('Emission', {0: (1, 1, 1, 1), 1: N('Math', {0: d, 1: 1000.}, operation='DIVIDE').outputs[0]}).outputs[0]})

@@ -8,6 +8,7 @@ if [ "$1" = preview ]; then
   python scripts/06_finish.py build/preview build/preview.mp4 540x960
 else
   python scripts/03_landscape.py 26 72; python scripts/04_atmosphere.py
-  python scripts/05_knight.py --size 720x1280 --noblur --spp 16 --frames 0-503 --out frames
-  python scripts/06_finish.py build/frames three_arrows.mp4 1080x1920
+  python scripts/05_knight.py --size 720x1280 --noblur --spp 16 --frames 0-399 --out frames
+  python scripts/05_knight.py --size 1458x2592 --noblur --spp 64 --thr .015 --still --out still
+  python scripts/06_finish.py build/frames three_arrows.mp4 1080x1920 --still build/still/0432.exr --cut 384
 fi
