@@ -111,7 +111,7 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
         if not amount('ground_fog'): return im
         f = (1-np.exp(-depth*.115*amount('ground_fog'))).astype(np.float32); f = cv2.resize(cv2.GaussianBlur(f, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]
         glow = float(np.interp(t, LIGHT_ARRIVES, [0, 1])); return im*(1-f)+f*(np.array([.50, .555, .64], np.float32)+glow*np.array([.17, .06, -.02], np.float32))
-    grade = Grader(size, CONFIG['film_look'], project_path('cache', quality, 'film_look'))
+    grade = Grader(size, CONFIG['film_look'], project_path('cache', quality, f'film_look_{os.getpid()}'))
     still = load(hold) if hold else None
     def from_still(R):
         im, z = still; h, w = im.shape[:2]; f = h/2/np.tan(np.radians(HOLD_VFOV/2)); Rs = cam_matrix(HOLD_FRAME/FPS)[0]
@@ -160,6 +160,8 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
         out = grade(np.maximum(im, 0)*float(np.interp(t, [0, 10, 14, 21], EXPOSURE)), fr)
         if png_dir: cv2.imwrite(os.path.join(png_dir, f'{fr:04d}.png'), out)
         else: ff.stdin.write(out.tobytes())
+    for e in ('.exr', '.png'):
+        if os.path.exists(grade.path+e): os.remove(grade.path+e)
     if not png_dir:
         ff.stdin.close()
         if ff.wait(): raise RuntimeError('ffmpeg failed')
