@@ -10,23 +10,23 @@ A = ap.parse_args(); W, H = map(int, A.size.split('x')); F = H/2/np.tan(np.radia
 def load(p):
     d = exr.read(p); k = [q for q in d if q.endswith('Combined.R')][0][:-1]; z = [q for q in d if 'Depth' in q][0]
     return np.stack([d[k+c] for c in 'RGB'], -1).astype(np.float32), np.minimum(d[z].astype(np.float32), 1e4)
-Kmat = lambda f, w, h: np.array([[f, 0, w/2-.5], [0, -f, h/2-.5], [0, 0, -1.]])      # camera space (looks -Z, Y up) -> pixels
+Kmat = lambda f, w, h: np.array([[f, 0, -(w/2-.5)], [0, -f, -(h/2-.5)], [0, 0, -1.]])      # camera space (looks -Z, Y up) -> pixels
 
 # ---- snowfall: a drifting volume of flakes around his head, wrapped so it never runs out
-rng = np.random.default_rng(21); NFL = 17000; BOX = np.array([9., 12., 8.]); P0 = rng.random((NFL, 3))*BOX; RAD = rng.lognormal(np.log(.0024), .40, NFL).clip(.0011, .0062); FALL = .55+.35*rng.random(NFL); PH = rng.random((NFL, 3))*6.28; FQ = .5+rng.random((NFL, 2))*1.1; AM = .05+.10*rng.random(NFL)
+rng = np.random.default_rng(21); NFL = 14000; BOX = np.array([9., 12., 8.]); P0 = rng.random((NFL, 3))*BOX; RAD = rng.lognormal(np.log(.0024), .40, NFL).clip(.0011, .0062); FALL = .36+.26*rng.random(NFL); PH = rng.random((NFL, 3))*6.28; FQ = .5+rng.random((NFL, 2))*1.1; AM = .05+.10*rng.random(NFL)
 def flakes(t):
     g = .22*np.sin(t*.35)+.10*np.sin(t*.9+1); gi = -.10*np.cos(t*.35)/.35*0  # gust phase kept analytic below
-    x = P0[:, 0]+.42*t+.30*np.sin(t*.35)+AM*np.sin(FQ[:, 0]*t*2+PH[:, 0]); y = P0[:, 1]-.16*t+AM*np.sin(FQ[:, 1]*t*2+PH[:, 1]); z = P0[:, 2]-FALL*t+.03*np.sin(3*t+PH[:, 2])
+    x = P0[:, 0]+.24*t+.30*np.sin(t*.35)+AM*np.sin(FQ[:, 0]*t*2+PH[:, 0]); y = P0[:, 1]-.16*t+AM*np.sin(FQ[:, 1]*t*2+PH[:, 1]); z = P0[:, 2]-FALL*t+.03*np.sin(3*t+PH[:, 2])
     p = np.stack([x, y, z], 1) % BOX; return p-np.array([BOX[0]/2, 1.0, 3.6])
 @njit(fastmath=True)
 def splat(img, z, X0, Y0, X1, Y1, D, R, FD, aper, foc, col, gain):
     H, W = z.shape
     for k in range(len(D)):
         d = D[k]
-        if d < .22: continue
+        if d < .30: continue
         r = R[k]/d*foc; coc = aper*foc*abs(1/d-1/FD); rr = np.sqrt(r*r+coc*coc)+.45; L = np.hypot(X1[k]-X0[k], Y1[k]-Y0[k])
         if rr > 70: continue
-        cover = min(1.0, np.pi*r*r/(np.pi*rr*rr))*(2*rr/(2*rr+L)); fade = min(1.0, (d-.22)/.25)*np.exp(-d*.20)*1.25
+        cover = min(1.0, np.pi*r*r/(np.pi*rr*rr))*(2*rr/(2*rr+L)); fade = min(1.0, (d-.30)/.7)*np.exp(-d*.26)*1.3
         a = gain*cover*fade
         if a < .004: continue
         e = rr*1.35+1; xa = int(max(0, min(X0[k], X1[k])-e)); xb = int(min(W-1, max(X0[k], X1[k])+e)); ya = int(max(0, min(Y0[k], Y1[k])-e)); yb = int(min(H-1, max(Y0[k], Y1[k])+e)); dx, dy = X1[k]-X0[k], Y1[k]-Y0[k]; q = dx*dx+dy*dy+1e-9
@@ -35,7 +35,8 @@ def splat(img, z, X0, Y0, X1, Y1, D, R, FD, aper, foc, col, gain):
                 if z[i, j] < d: continue
                 u = ((j-X0[k])*dx+(i-Y0[k])*dy)/q; u = 0. if u < 0 else (1. if u > 1 else u); s = np.hypot(j-X0[k]-u*dx, i-Y0[k]-u*dy)/rr
                 if s > 1.35: continue
-                w = 1-s/1.35; w = w*w*(3-2*w) if coc < 3 else min(1., w*3.2); b = min(.92, a*w*1.5)
+                th = np.arctan2(i-Y0[k]-u*dy, j-X0[k]-u*dx); s *= 1+.16*np.sin(3*th+k)+.12*np.sin(5*th+2.3*k)      # ragged clumps, not discs
+                w = np.exp(-2.6*s*s)*max(0., 1-s/1.35)**.5; b = min(.62, a*w*1.5)
                 for c in range(3): img[i, j, c] += (col[c]-img[i, j, c])*b
 from scipy.interpolate import PchipInterpolator
 fd = PchipInterpolator([-1, 0, 6, 8.3, 10, 11.5, 13, 23], np.log([.5, .5, .5, .75, 1.6, 6, 40, 200]))
@@ -64,7 +65,7 @@ def grade(a, t):
     L = (a@np.array([.25, .65, .10], np.float32))[..., None]; sat = a-L
     warm = np.clip((a[..., :1]-a[..., 2:])*6-.25, 0, 1)*smooth(.42, .72, L)                         # sunlit peach stays; everything else leans to ice
     cool = np.array([-.036, .002, .036], np.float32)*(1-warm)*(1-.55*smooth(.75, 1., L))*np.minimum(1, L*3.2)
-    a = L+sat*(.76+.50*warm)+cool+np.array([.012, .002, -.012], np.float32)*warm
+    a = L+sat*(.66+.60*warm)+cool+np.array([.012, .002, -.012], np.float32)*warm
     return np.clip(a, 0, 1)
 still = load(A.still) if A.still else None; SFOV = 92.0
 def from_still(R):
@@ -89,7 +90,7 @@ for fr in frames:
         n = int(min(15, 3+mv/1.5)); acc = np.zeros_like(im); K_ = Kmat(F, W, H); Ki = np.linalg.inv(K_)
         for s in np.linspace(-.25, .25, n): Rs = M.cam_matrix(t+s/M.FPS)[0]; acc += cv2.warpPerspective(im, K_@R.T@Rs@Ki, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
         im = acc/n
-    im = im.astype(np.float32).copy(); ta, tb = t-.25/M.FPS, t+.25/M.FPS; (Ra, oa), (Rb, ob) = M.cam_matrix(ta), M.cam_matrix(tb); pa, pb = flakes(ta), flakes(tb)
+    im = im.astype(np.float32).copy(); ta, tb = t-.11/M.FPS, t+.11/M.FPS; (Ra, oa), (Rb, ob) = M.cam_matrix(ta), M.cam_matrix(tb); pa, pb = flakes(ta), flakes(tb)
     xa, ya, da = project(pa, Ra, oa); xb, yb, db = project(pb, Rb, ob); ok = (da > .2) & (db > .2) & (np.abs(pa-pb).max(1) < 1) & (np.maximum(xa, xb) > -80) & (np.minimum(xa, xb) < W+80) & (np.maximum(ya, yb) > -80) & (np.minimum(ya, yb) < H+80); od = np.argsort(-da[ok])
     splat(im, z, *[q[ok][od].astype(np.float64) for q in (xa, ya, xb, yb, da, RAD)], float(np.exp(fd(t))), .0016, F, SC, .95)
     v = vapour(t)[..., None]; im = im+(np.array([.56, .585, .635], np.float32)-im)*np.clip(v, 0, .55)
