@@ -1,32 +1,32 @@
 {
   "project_name": "THREE ARROWS",
-  "duration_seconds": 21,
+  "duration_seconds": 24,
   "fps": 24,
-  "output": { "width": 1080, "height": 1920, "aspect_ratio": "9:16", "orientation": "portrait", "format": "mp4" },
+  "output": { "width": 1920, "height": 1080, "aspect_ratio": "16:9", "orientation": "landscape", "format": "mp4" },
   "render_engine": "CYCLES",
   "device": "CPU",
-  "camera": { "vertical_fov_degrees": 75.0 },
+  "camera": { "vertical_fov_degrees": 66.0 },
   "scene": {
     "eye_altitude_m": 450.0,
     "sun_azimuth_degrees": 92,
     "sun_elevation_degrees": 10,
     "sun_colour": [1.0, 0.50, 0.27],
-    "panorama_yaw_degrees": [-62.0, 42.0],
-    "panorama_elevation_degrees": [-40.0, 55.0]
+    "panorama_yaw_degrees": [-98.0, 78.0],
+    "panorama_elevation_degrees": [-34.0, 50.0]
   },
   "paths": { "cache": "output/cache", "previews": "output/previews", "final": "output/final" },
   "quality": {
     "preview": {
-      "output_size": [540, 960], "render_size": [270, 480], "frame_step": 3,
+      "output_size": [1280, 720], "render_size": [640, 360], "frame_step": 1,
       "samples": 8, "noise_threshold": 0.1, "subsurface_snow": false,
       "panorama_pixels_per_degree": 12, "panorama_samples": 24,
       "separate_final_hold": false
     },
     "final": {
-      "output_size": [1080, 1920], "render_size": [720, 1280], "frame_step": 1,
+      "output_size": [1920, 1080], "render_size": [1280, 720], "frame_step": 1,
       "samples": 16, "noise_threshold": 0.04, "subsurface_snow": true,
       "panorama_pixels_per_degree": 26, "panorama_samples": 72,
-      "separate_final_hold": true, "hold_size": [1458, 2592], "hold_samples": 64, "hold_noise_threshold": 0.015
+      "separate_final_hold": false
     }
   }
 }

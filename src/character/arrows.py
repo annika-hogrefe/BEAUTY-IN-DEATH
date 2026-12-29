@@ -2,8 +2,8 @@
 import numpy as np
 from utils.geometry import gridmesh, join, tube
 
-# --- three wounds: torso coordinates (s, x), direction of the shaft (x, forward, up), visible length
-WOUNDS = [((.130, -.088), (-.17, 1.0, .26), .43), ((.082, .040), (.10, 1.0, .42), .42), ((.205, -.018), (-.05, 1.0, .10), .46)]
+# (s, x) on the chest, direction of the shaft (right, forward, up) in chest space, visible length
+WOUNDS = [((.120, -.100), (-.12, 1.0, -.10), .36), ((.094, .074), (.06, 1.0, -.04), .35), ((.222, -.020), (-.03, 1.0, -.20), .39)]
 
 
 def arrow(vis):

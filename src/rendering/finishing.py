@@ -4,14 +4,36 @@ import cv2
 import numpy as np
 from numba import njit
 from animation.breathing import BREATHS
+from animation.collapse import LIGHT_ARRIVES
+from animation import spray
 from animation.camera import HOLD_CUT, HOLD_FRAME, HOLD_VFOV, VFOV, cam_matrix, focus_log
-from utils.helpers import FPS, FRAME_COUNT, read_exr
+from scene.layout import PLATE_EL, PLATE_YAW
+from utils.helpers import DURATION, FPS, FRAME_COUNT, cache_path, read_exr, read_rgb
 from utils.noise import grid
+
+
+class FarView:
+    """The landscape panorama with drifting clouds and slowly changing mist, seen through any camera."""
+    def __init__(self, quality):
+        d = read_exr(cache_path('landscape.exr', quality)); self.land = _rgba(d); self.sky = read_rgb(cache_path('sky.exr', quality)).astype(np.float32)
+        m = read_exr(cache_path('mist.exr', quality)); m = m['RGBA'] if 'RGBA' in m else np.stack([m[c] for c in 'RGBA'], -1); self.mist = m.astype(np.float32).reshape(3, -1, *m.shape[1:])
+
+    def view(self, R, f, w, h, t):
+        x, y = np.meshgrid((np.arange(w)-w/2+.5)/f, -(np.arange(h)-h/2+.5)/f); v = np.stack([x, y, -np.ones_like(x)], -1)@R.T; az = np.arctan2(v[..., 0], v[..., 1]); el = np.arctan2(v[..., 2], np.hypot(v[..., 0], v[..., 1]))
+        H, W = self.land.shape[:2]; (a0, a1), (e0, e1) = np.radians(PLATE_YAW), np.radians(PLATE_EL)
+        px = ((az-a0)/(a1-a0)*W-.5).astype(np.float32), ((e1-el)/(e1-e0)*H-.5).astype(np.float32); get = lambda im: cv2.remap(im, *px, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        land = np.maximum(get(self.land), 0); u = np.clip(t/DURATION, 0, 1)*2; i = min(int(u), 1); u -= i; u = u*u*(3-2*u); mist = get(self.mist[i])*(1-u)+get(self.mist[i+1])*u
+        h_, w_ = self.sky.shape[:2]; sky = cv2.remap(self.sky, (((az-.0011*t)/(2*np.pi)+.5)*w_-.5).astype(np.float32), ((.5-el/np.pi)*h_-.5).astype(np.float32), cv2.INTER_CUBIC)
+        return (land[..., :3]+sky*np.clip(1-land[..., 3:], 0, 1))*mist[..., 3:]+mist[..., :3]
+
+
+def _rgba(d):
+    k = [q for q in d if q.endswith('Combined.R')][0][:-1]; return np.stack([d[k+c] for c in 'RGBA'], -1).astype(np.float32)
 
 
 def load(p):
     d = read_exr(p); k = [q for q in d if q.endswith('Combined.R')][0][:-1]; z = [q for q in d if 'Depth' in q][0]
-    return np.stack([d[k+c] for c in 'RGB'], -1).astype(np.float32), np.minimum(d[z].astype(np.float32), 1e4)
+    return np.stack([d[k+c] for c in 'RGBA'], -1).astype(np.float32), np.minimum(d[z].astype(np.float32), 1e4)
 
 
 def Kmat(f, w, h):
@@ -50,26 +72,37 @@ def splat(img, z, X0, Y0, X1, Y1, D, R, FD, aper, foc, col, gain):
 def smooth(a, b, x): x = np.clip((x-a)/(b-a), 0, 1); return x*x*(3-2*x)
 
 
-def finish(frames_dir, out, size, hold=None, sound=None, only=None, png_dir=None):
+def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png_dir=None):
     """Turn rendered EXR frames into the film. `hold` is the wide still for the final view; `only`+`png_dir` export single frames."""
     W, H = size; F = H/2/np.tan(np.radians(VFOV/2))
+    far = FarView(quality)
     def project(p, R, o): c = (p-o)@R; d = -c[:, 2]; k = F/np.maximum(d, 1e-3); return W/2-.5+c[:, 0]*k, H/2-.5-c[:, 1]*k, d
     # ---- breath: vapour leaves the visor low in frame, rises, spreads and is taken by the wind
-    hw, hh = W//6, H//6; GX, GY = np.meshgrid((np.arange(hw)+.5)/hw-.5, (np.arange(hh)+.5)/hh); GY = GY*H/W
+    hw, hh = W//6, H//6; S = min(W, H); GX, GY = np.meshgrid(((np.arange(hw)+.5)/hw-.5)*W/S, (np.arange(hh)+.5)/hh*H/S)
     def vapour(t):
         a = np.zeros((hh, hw), np.float32)
         for k, (s, i, e, d) in enumerate(BREATHS):
             for j in range(7):
                 b = s+i+e*(j+.3)/8; age = t-b
                 if age <= 0 or age > 2.6: continue
-                st = np.sin(np.pi*((j+.6)/8)**.6); cx = .03+.11*age+.05*np.sin(k*2.1+j); cy = H/W*(1.04-.30*(1-np.exp(-age*1.5))-.055*age); r = .13+.21*age**.7
+                st = np.sin(np.pi*((j+.6)/8)**.6); cx = .03+.11*age+.05*np.sin(k*2.1+j); cy = H/S*(1.04-.30*(1-np.exp(-age*1.5))-.055*age); r = .13+.21*age**.7
                 a += st*d**1.3*np.exp(-(((GX-cx)/r)**2+((GY-cy)/(r*.85))**2)*1.6)*np.exp(-age*1.35)*min(1, age/.12)
-        n = grid(GX/.20-t*.5, GY/.20+t*1.1, t*.55, 5, 0); return cv2.resize((a*np.clip(.55+1.5*n, 0, 1.4)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)*.19
+        n = grid(GX/.20-t*.5, GY/.20+t*1.1, t*.55, 5, 0); return cv2.resize((a*np.clip(.55+1.5*n, 0, 1.4)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)*.08
+    sx_, sy_ = np.meshgrid(np.arange(0, W, 6)+2.5, np.arange(0, H, 6)+2.5)
+    def near_fog(im, z, alpha, R, o, t):
+        """Ground fog drifting over the snow around him: thicker with distance and close to the ground."""
+        zz = cv2.resize(np.where(alpha > .5, z, 16.), (sx_.shape[1], sx_.shape[0]), interpolation=cv2.INTER_NEAREST).clip(0, 16)
+        v = np.stack([(sx_-W/2)/F, -(sy_-H/2)/F, -np.ones_like(sx_)], -1)@R.T; depth = np.zeros(sx_.shape); n = 7
+        for k in range(n):
+            s = zz*((k+.5)/n)**1.4; ds = zz*(((k+1)/n)**1.4-(k/n)**1.4); p = o+v*s[..., None]; up = p[..., 2]-(-.8-.33*p[..., 1]-.10*p[..., 0])
+            bank = np.clip(.42+1.7*grid(p[..., 0]/2.6-t*.10, p[..., 1]/2.2+t*.05, t*.06, 4, 0), 0, 1); depth += ds*np.exp(-np.maximum(up, 0)/.55)*bank*np.clip((s-.7)/2., 0, 1)
+        f = (1-np.exp(-depth*.115)).astype(np.float32); f = cv2.resize(cv2.GaussianBlur(f, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]
+        glow = float(np.interp(t, LIGHT_ARRIVES, [0, 1])); return im*(1-f)+f*(np.array([.50, .555, .64], np.float32)+glow*np.array([.17, .06, -.02], np.float32))
     yy, xx = np.mgrid[0:H, 0:W]; vr = np.hypot((xx-W/2)/(W/2)*.72, (yy-H/2)/(H/2)); VIG = (1-.30*smooth(.55, 1.35, vr))[..., None].astype(np.float32)
     def grade(a, t):
         a = a*VIG*1.0
-        k = max(1, W//270); s = cv2.GaussianBlur(cv2.resize(np.maximum(a-.85, 0), (W//4, H//4), interpolation=cv2.INTER_AREA), (0, 0), W/4/38); a = a+cv2.resize(s, (W, H))*.30      # halation around the bright cloud
-        a = a*np.interp(t, [0, 9, 14, 21], [1.62, 1.52, 1.34, 1.34]).astype(np.float32)
+        s = cv2.GaussianBlur(cv2.resize(np.maximum(a-.85, 0), (W//4, H//4), interpolation=cv2.INTER_AREA), (0, 0), S/4/38); a = a+cv2.resize(s, (W, H))*.30      # halation around the bright cloud
+        a = a*np.interp(t, [0, 9, 14, 21], [1.62, 1.55, 1.34, 1.34]).astype(np.float32)
         a = 1-np.exp(-a*1.18*(1+.12*a)); a = np.clip(a, 0, 1)**(1/2.2)
         a = np.clip(a+.24*(a-.5)*(1-np.abs(2*a-1)**1.5)*1.25, 0, 1)-.012                                # contrast curve
         L = (a@np.array([.25, .65, .10], np.float32))[..., None]; sat = a-L
@@ -94,9 +127,15 @@ def finish(frames_dir, out, size, hold=None, sound=None, only=None, png_dir=None
         if mix < 1:
             im, z = load(os.path.join(frames_dir, f'{fr:04d}.exr'))
             if im.shape[1] != W:
-                up = cv2.resize(im, (W, H), interpolation=cv2.INTER_LANCZOS4); im = np.maximum(up+.35*(up-cv2.GaussianBlur(up, (0, 0), 1.6*W/im.shape[1])), 0); z = cv2.resize(z, (W, H), interpolation=cv2.INTER_NEAREST)
+                up = cv2.resize(im, (W, H), interpolation=cv2.INTER_LANCZOS4); im = np.maximum(up+.35*(up-cv2.GaussianBlur(up, (0, 0), 1.6*W/im.shape[1])), 0); im[..., 3] = np.clip(up[..., 3], 0, 1); z = cv2.resize(z, (W, H), interpolation=cv2.INTER_NEAREST)
         if mix > 0: i2, z2 = from_still(R); im, z = (i2, z2) if mix >= 1 else (im*(1-mix)+i2*mix, z2)
-        # rotational motion blur, 180 degree shutter
+        seam = cv2.resize(grid(sx_/S*3.1, sy_/S*9., 4.4, 4, 0), (W, H), interpolation=cv2.INTER_LINEAR)        # near snow melts into the far view by distance
+        im[..., 3] *= 1-smooth(9., 17., z+3*seam); im[..., :3] *= 1-smooth(9., 17., z+3*seam)[..., None]
+        bg = far.view(R, F, W, H, t); fd = float(np.exp(focus_log(t))); soft = .0012*F/fd*.55
+        if soft > .4: bg = cv2.GaussianBlur(bg, (0, 0), soft)
+        near_alpha = im[..., 3]; im = im[..., :3]+bg*(1-np.clip(im[..., 3:], 0, 1))
+        im = near_fog(im, z, np.clip(near_alpha, 0, 1), R, o, t)
+        # motion blur, 180 degree shutter
         sh = [cam_matrix(t+s/FPS)[0] for s in (-.25, .25)]; mv = np.degrees(np.arccos(np.clip((np.trace(sh[0].T@sh[1])-1)/2, -1, 1)))*np.pi/180*F
         if mv > 1.2:
             n = int(min(15, 3+mv/1.5)); acc = np.zeros_like(im); K_ = Kmat(F, W, H); Ki = np.linalg.inv(K_)
@@ -105,8 +144,16 @@ def finish(frames_dir, out, size, hold=None, sound=None, only=None, png_dir=None
         im = im.astype(np.float32).copy(); ta, tb = t-.11/FPS, t+.11/FPS; (Ra, oa), (Rb, ob) = cam_matrix(ta), cam_matrix(tb); pa, pb = flakes(ta), flakes(tb)
         xa, ya, da = project(pa, Ra, oa); xb, yb, db = project(pb, Rb, ob); ok = (da > .2) & (db > .2) & (np.abs(pa-pb).max(1) < 1) & (np.maximum(xa, xb) > -80) & (np.minimum(xa, xb) < W+80) & (np.maximum(ya, yb) > -80) & (np.minimum(ya, yb) < H+80); od = np.argsort(-da[ok])
         splat(im, z, *[q[ok][od].astype(np.float64) for q in (xa, ya, xb, yb, da, RAD)], float(np.exp(focus_log(t))), .0016, F, SC, .95)
+        pa, pb, pr = spray.powder(ta, tb)
+        if len(pr):          # powder from the fall, streaked by its own motion and his
+            x0_, y0_, d0_ = project(pa, Ra, oa); x1_, y1_, _ = project(pb, Rb, ob); ok = d0_ > .12; od = np.argsort(-d0_[ok]); splat(im, z, *[q[ok][od].astype(np.float64) for q in (x0_, y0_, x1_, y1_, d0_, pr*1.4)], fd, .0016, F, SC*1.02, .8)
+        fp, fr_, fo = spray.puffs(t)
+        if len(fp):
+            q = 6; sw, sh_ = W//q, H//q; sz = cv2.resize(z, (sw, sh_), interpolation=cv2.INTER_AREA); x0_, y0_, d0_ = project(fp, R, o); ok = (d0_ > .15); clear = np.ones((sh_, sw), np.float32); gx, gy = np.meshgrid(np.arange(sw), np.arange(sh_))
+            for a_, b_, d_, r_, o_ in zip(x0_[ok]/q, y0_[ok]/q, d0_[ok], fr_[ok], fo[ok]): clear *= 1-o_*min(1, d_/.5)*np.exp(-((gx-a_)**2+(gy-b_)**2)/(r_/d_*F/q)**2)*np.clip((sz-d_)/r_+.6, 0, 1)
+            tex = np.clip(.95+1.3*grid(gx/sw*5-t*.8, gy/sw*5+t*.5, t*.9, 5, 0), .3, 1.5); m_ = cv2.resize(np.clip((1-clear)*tex, 0, .42).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]; im = im*(1-m_)+SC*.86*m_
         v = vapour(t)[..., None]; im = im+(np.array([.56, .585, .635], np.float32)-im)*np.clip(v, 0, .55)
-        a = grade(im, t); g = np.random.default_rng(fr); gr = cv2.GaussianBlur(g.normal(0, 1, (H, W, 3)).astype(np.float32), (0, 0), .55*max(1, W/1080)); L = a.mean(-1, keepdims=True); a = a+gr*(.021*(1-.55*L))*np.array([1, .9, 1.1], np.float32)*min(1, W/720)
+        a = grade(im, t); g = np.random.default_rng(fr); gr = cv2.GaussianBlur(g.normal(0, 1, (H, W, 3)).astype(np.float32), (0, 0), .55*max(1, S/1080)); L = a.mean(-1, keepdims=True); a = a+gr*(.021*(1-.55*L))*np.array([1, .9, 1.1], np.float32)*min(1, S/720)
         out = np.clip(a[..., ::-1]*255+.5, 0, 255).astype(np.uint8)
         if png_dir: cv2.imwrite(os.path.join(png_dir, f'{fr:04d}.png'), out)
         else: ff.stdin.write(out.tobytes())

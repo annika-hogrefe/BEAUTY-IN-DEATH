@@ -91,7 +91,7 @@ def run(w, h, a0, a1, e0, e1, steps):
 
 def build_sky(quality):
     """March the part of the sky the knight can see in detail, the rest coarsely, and blend them."""
-    a0, a1, e0, e1 = -67.5, 45., -2.8125, 61.875
+    a0, a1, e0, e1 = -101.25, 81., -2.8125, 56.25
     D = 8192/360
     hi = run(int((a1-a0)*D), int((e1-e0)*D), a0, a1, e0, e1, 90)
     lo = run(1024, 512, -180, 180, -90, 90, 40)

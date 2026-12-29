@@ -30,6 +30,7 @@ def configure_knight(scene, q, hold=False):
     cy.samples = q['hold_samples' if hold else 'samples']; cy.adaptive_threshold = q['hold_noise_threshold' if hold else 'noise_threshold']; cy.adaptive_min_samples = 8
     cy.max_bounces = 5; cy.diffuse_bounces = 2; cy.glossy_bounces = 3; cy.transparent_max_bounces = 8; cy.sample_clamp_indirect = 4; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.caustics_refractive = False
     scene.render.resolution_x, scene.render.resolution_y = q['hold_size' if hold else 'render_size']
+    scene.render.film_transparent = True       # the far view is composited in finishing.py, where its mist and clouds move
     scene.render.use_persistent_data = True; scene.render.use_motion_blur = False      # motion blur is added in finishing.py
     if hold:
         scene.camera.data.lens = 18/np.tan(np.radians(HOLD_VFOV/2)); scene.camera.data.dof.use_dof = False
@@ -40,14 +41,14 @@ def render_to(scene, path):
     tmp = f'{path[:-4]}_tmp{os.getpid()}.exr'; scene.render.filepath = tmp; bpy.ops.render.render(write_still=True); os.replace(tmp, path)
 
 
-def render_frames(scene, frames, folder):
+def render_frames(scene, frames, folder, update):
     """Render frames that do not exist yet, so an interrupted render can be resumed."""
     os.makedirs(folder, exist_ok=True)
     for fr in frames:
         path = os.path.join(folder, f'{fr:04d}.exr')
         if os.path.exists(path): continue
-        t = time.time(); scene.frame_set(fr); render_to(scene, path); print(f'frame {fr}: {time.time()-t:.1f} s', flush=True)
+        t = time.time(); scene.frame_set(fr); update(fr/FPS); render_to(scene, path); print(f'frame {fr}: {time.time()-t:.1f} s', flush=True)
 
 
-def render_hold(scene, path):
-    scene.frame_set(HOLD_FRAME); render_to(scene, path)
+def render_hold(scene, path, update):
+    scene.frame_set(HOLD_FRAME); update(HOLD_FRAME/FPS); render_to(scene, path)

@@ -1,12 +1,17 @@
-"""Plate, mail, cloth and gauntlet geometry. Body frame: eye at the origin, +Y forward, +X right, +Z up, metres."""
+"""Plate, mail, cloth and gauntlet geometry, built per bone. Every part lives in its joint's own space (see rigging.py), so
+plates ride on the skeleton and joints articulate. Only surfaces his own eyes can reach are modelled: no helmet, face or back.
+
+Chest space: origin at the hollow of the throat, +X right, +Y forward, +Z up. `s` runs down the chest, `x` across, `n` outward."""
+from functools import lru_cache
 import numpy as np
+from scipy.spatial import cKDTree
+from character import rigging as R
 from character.arrows import WOUNDS
 from utils.geometry import gridmesh, join, tube
 from utils.noise import grid
 
-TH = np.radians(40)
-S0 = np.array([0, -.055, -.262]); DN = np.array([0, np.cos(TH), -np.sin(TH)]); NN = np.array([0, np.sin(TH), np.cos(TH)]); XX = np.array([1., 0, 0])
-def body(s, x, n): return S0+np.multiply.outer(s, DN)+np.multiply.outer(x, XX)+np.multiply.outer(n, NN)
+DN, NN, XX = np.array([0, 0, -1.]), np.array([0, 1., 0]), np.array([1., 0, 0])
+def body(s, x, n): return np.multiply.outer(s, DN)+np.multiply.outer(x, XX)+np.multiply.outer(n, NN)
 def ip(v, *kv): from scipy.interpolate import PchipInterpolator as P; k = np.array(kv); return P(k[:, 0], k[:, 1])(v)
 def wid(s): return ip(s, (-.03, .095), (.0, .108), (.05, .150), (.11, .176), (.2, .186), (.3, .166), (.375, .148), (.40, .156), (.425, .176))
 def dep(s): return ip(s, (-.03, .070), (.0, .078), (.05, .100), (.13, .128), (.21, .138), (.3, .112), (.375, .070), (.40, .074), (.425, .090))
@@ -33,6 +38,17 @@ def mail(fn, nu, nv, r=.0046, w=.00075):
             du /= np.linalg.norm(du)+1e-12; n = np.cross(du, dv); n /= np.linalg.norm(n)+1e-12; dv = np.cross(n, du)
             c, s = np.cos(.55*(1 if iv % 2 else -1)), np.sin(.55*(1 if iv % 2 else -1)); M = np.stack([du, c*dv+s*n, -s*dv+c*n]); out.append(((R@M+p).reshape(-1, 3), f))
     return join(out)
+
+@lru_cache(maxsize=1)
+def _chest_tree():
+    s, ph = np.meshgrid(np.linspace(-.005, .425, 260), np.radians(np.linspace(-108, 108, 420)), indexing='ij'); x, n = chest(s, ph); P = body(s, x, n)
+    N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N /= np.linalg.norm(N, axis=-1, keepdims=True); N *= np.sign((N@NN).mean()); return cKDTree(P.reshape(-1, 3)), P.reshape(-1, 3), N.reshape(-1, 3)
+
+
+def chest_front(q):
+    """Signed free distance from points in chest space to the breastplate: negative means inside it."""
+    tree, P, N = _chest_tree(); d, i = tree.query(q); return np.where(d < .09, ((q-P[i])*N[i]).sum(1), d)
+
 
 def breastplate(nu=900, nv=800):
     s = np.linspace(-.005, .425, nv); ph = np.radians(np.linspace(-108, 108, nu)); PH, SS_ = np.meshgrid(ph, s); x, n = chest(SS_, PH)
@@ -79,42 +95,9 @@ def limb(P0, P1, r0, r1, up, n=22, m=30, bulge=.1, squash=.92):
     lip = .0022*(np.exp(-(w/.025)**2)+np.exp(-((1-w)/.025)**2))
     return gridmesh(P0+(w*L)[:, None, None]*W+((r+lip)[:, None]*(1+cre[None]))[..., None]*(np.sin(a)[None, :, None]*U*squash+np.cos(a)[None, :, None]*V))
 
-HIP = lambda s: body(np.array(.52), np.array(.088*s), np.array(-.085))
-KNEE = {-1: np.array([-.225, .700, -.445]), 1: np.array([.170, .760, -.575])}
-ANK = {-1: np.array([-.150, 1.075, -.745]), 1: np.array([.265, 1.190, -.775])}
-def lower_body():
-    steel, cloth, edge, straps = [], [], [], []
-    for i in range(4):      # fauld lames
-        s0 = .405+i*.030; a = .172+i*.0085; b = .088+i*.006; ph = np.radians(np.linspace(-100, 100, 90)); w = np.linspace(0, 1, 9); P = []
-        for q in w: k = q*.040; P.append(body(s0+k+0*ph, (a+.006*q)*np.sin(ph), (b+.007*q+.0014*(q > .93))*np.sign(np.cos(ph))*np.abs(np.cos(ph))**.8-.062-.10*(s0+k-.40)))
-        P = np.array(P); steel.append(gridmesh(P))
-        for g in (-60, -38, 38, 60): j = int((g+100)/200*89); steel.append(dome(P[6, j], np.cross(P[6, j+1]-P[6, j], P[7, j]-P[5, j]), .0034))
-    for s in (-1, 1):
-        H_, Kn, A = HIP(s), KNEE[s], ANK[s]; up = np.array([s*.10, -.15, 1.])
-        cloth += [tube(np.array([H_, (H_+Kn)/2, Kn]), [.086, .076, .058], 40), tube(np.array([Kn, (Kn+A)/2+[0, -.012, 0], A]), [.060, .058, .044], 32)]
-        ax = Kn-H_; steel.append(limb(H_+ax*.22, H_+ax*.86, .088, .068, up)); V = up-ax*(up@ax)/(ax@ax); V /= np.linalg.norm(V)
-        axn = ax/np.linalg.norm(ax); Uq = np.cross(V, axn); Pn = np.linspace(-np.pi, np.pi, 60)
-        for g, rr in ((.60, .0855), (.80, .0775)):      # leather straps with a buckle
-            for k in (-.006, 0, .006): straps.append(tube(np.array([H_+ax*g+axn*k+(rr+.002)*(np.sin(b)*Uq*.92+np.cos(b)*V) for b in Pn]), .0042, 8, False))
-            b0 = s*.55; c = H_+ax*g+(rr+.0065)*(np.sin(b0)*Uq*.92+np.cos(b0)*V); t = np.cos(b0)*Uq-np.sin(b0)*V; sq = np.array([c+t*i*.012+axn*j*.0145 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1), (1, -1))]); steel.append(tube(sq, .0016, 8))
-        # tasset plate hinged from the last lame
-        t0 = body(np.array(.525), np.array(s*.092), np.array(.034)); t1 = H_+ax*.46+V*.112; W = t1-t0; L = np.linalg.norm(W); W /= L; Vt = V-W*(V@W); Vt /= np.linalg.norm(Vt); U = np.cross(Vt, W); g = np.linspace(-1, 1, 40); w = np.linspace(0, 1, 40); P = np.zeros((40, 40, 3))
-        for i, q in enumerate(w): hw = .073*(1-.55*np.clip((q-.62)/.38, 0, 1)**2.2); P[i] = t0+W*q*L+np.outer(g*hw, U)+np.outer(-.024*g**2+.012*np.sin(np.pi*q)+.006*np.exp(-(g/.07)**2)+.0025*(np.abs(g) > .95), Vt)
-        steel.append(gridmesh(P)); edge += [tube(P[:, 0], .0024, 8), tube(P[:, -1], .0024, 8), tube(P[-1], .0024, 8)]
-        # poleyn: knee dome with side wing, then lames above and below
-        kd = np.array([s*.03, .42, .9]); kd /= np.linalg.norm(kd); u = np.cross(kd, [0, 1, 0]); u /= np.linalg.norm(u); v = np.cross(kd, u); e = np.linspace(.02, 1.75, 34); a = np.linspace(0, 2*np.pi, 64, endpoint=False)
-        steel.append(gridmesh(np.array([[Kn-kd*.012+.074*(np.sin(q)*(np.cos(b)*u*1.02+np.sin(b)*v*1.06)+(np.cos(q)*1.04+.05*np.exp(-(np.cos(b)*np.sin(q)/.12)**2))*kd) for b in a] for q in e]), True))
-        for b_, sgn in ((-ax/np.linalg.norm(ax), 1), ((A-Kn)/np.linalg.norm(A-Kn), 1)):
-            Vk = kd-b_*(kd@b_); Vk /= np.linalg.norm(Vk); steel.append(lame(Kn+b_*.035-Vk*.002, .078, -110, 110, .040, np.cross(Vk, b_), Vk, b_, -.004, 44))
-        sh = A-Kn; steel.append(limb(Kn+sh*.14, Kn+sh*.95, .066, .047, np.array([0, .8, .6]), bulge=.16))
-        # sabaton lames running out to the toe
-        foot = np.array([s*.20, .93, .10+.05*s]); foot /= np.linalg.norm(foot); Vf = np.array([0, -.1, 1.])-foot*(np.array([0, -.1, 1.])@foot); Vf /= np.linalg.norm(Vf); Uf = np.cross(Vf, foot)
-        cloth.append(tube(np.array([A-foot*.05, A+foot*.06, A+foot*.15, A+foot*.20])-Vf*.012, [.040, .043, .038, .018], 24))
-        for i in range(7): q = i/6; steel.append(lame(A+foot*(-.01+.030*i)-Vf*.014, .050-.012*q**2, -100, 100, .038, Uf, Vf, foot, -.003, 30))
-    return dict(steel=join(steel), cloth=join(cloth), edge=join(edge), straps=join(straps))
 
 def torso_soft():
-    s = np.linspace(-.10, .60, 90); ph = np.linspace(-np.pi, np.pi, 100, endpoint=False); PH, S_ = np.meshgrid(ph, s)
+    s = np.linspace(-.10, .42, 90); ph = np.linspace(-np.pi, np.pi, 100, endpoint=False); PH, S_ = np.meshgrid(ph, s)
     a = np.interp(S_, [-.10, -.05, .0, .06, .2, .37, .45, .60], [.070, .078, .115, .160, .172, .140, .165, .165]); b = np.interp(S_, [-.10, -.05, .0, .06, .2, .37, .45, .6], [.070, .072, .078, .088, .112, .055, .070, .070])
     fold = .004*grid(PH*4, S_*26, 1.1, 4, 0); return gridmesh(body(S_, (a+fold)*np.sin(PH), (b+fold)*np.cos(PH)-.062-.12*np.clip(S_-.4, 0, 1)), True)
 def collar():
@@ -122,18 +105,108 @@ def collar():
     def fn(u, v):
         a = (u-.5)*np.radians(250); s = -.080+.082*v-.02*np.sin(a)**2; q = v; return body(np.array(s), np.array((.074+.058*q**1.3)*np.sin(a)), np.array((.070+.040*q)*np.cos(a)-.052+.006*np.sin(a*5+1)*q))
     return mail(fn, 88, 19)
-def shoulders():
-    steel, cloth = [], []
-    for s in (-1, 1):
-        c = body(np.array(.055), np.array(s*.190), np.array(-.055)); e = np.array([s*.335, .135, -.52]) if s < 0 else np.array([.345, .10, -.50]); ax = (e-c)/np.linalg.norm(e-c); V = np.array([s*.55, .55, .65]); V -= ax*(V@ax); V /= np.linalg.norm(V); U = np.cross(V, ax)
-        el = np.linspace(.05, 1.6, 26); a = np.linspace(0, 2*np.pi, 56, endpoint=False); ax2 = (V-ax*.75); ax2 /= np.linalg.norm(ax2); u2 = np.cross(ax2, [0, 0, 1.]); u2 /= np.linalg.norm(u2); v2 = np.cross(ax2, u2)
-        steel.append(gridmesh(np.array([[c+.083*(np.sin(q)*(np.cos(b)*u2+np.sin(b)*v2)+np.cos(q)*ax2) for b in a] for q in el]), True))
-        for i in range(4): steel.append(lame(c+ax*(.030+.030*i), .083-.006*i, -118, 118, .042, U, V, ax, .001, 44))
-        cloth.append(tube(np.array([c, (c+e)/2, e]), [.068, .060, .052], 30)); steel.append(limb(c+(e-c)*.45, c+(e-c)*.93, .064, .057, V))
-    return dict(steel=join(steel), cloth=join(cloth))
+
+# ------------------------------------------------------------------------------------------- limbs, one bone at a time
+X, Y, Z = np.eye(3)
+def _strap(z, r, side, squash=.92):
+    a = np.linspace(-np.pi, np.pi, 60); o = [tube(np.stack([(r+.002)*np.sin(a)*squash, (r+.002)*np.cos(a), 0*a+z+k], 1), .0042, 8, False) for k in (-.006, 0, .006)]
+    b = side*.55; c = np.array([(r+.0065)*np.sin(b)*squash, (r+.0065)*np.cos(b), z]); t = np.array([np.cos(b), -np.sin(b), 0])
+    return join(o), tube(np.array([c+t*i*.012+Z*j*.0145 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1), (1, -1))]), .0016, 8)
+
+
+def fauld(i):
+    """One of four waist lames, relative to the spine pivot."""
+    s0 = .392+i*.030; a = .160+i*.0085; b = .092+i*.006; ph = np.radians(np.linspace(-100, 100, 120)); P = []
+    for q in np.linspace(0, 1, 12): P.append(body(s0+q*.042+0*ph, (a+.006*q)*np.sin(ph), (b+.007*q+.0016*(q > .93))*np.sign(np.cos(ph))*np.abs(np.cos(ph))**.8-.056))
+    P = np.array(P)+R.NOTCH; o = [gridmesh(P)]
+    for g in (-60, -38, 38, 60): j = int((g+100)/200*119); o.append(dome(P[8, j], np.cross(P[8, j+1]-P[8, j], P[9, j]-P[7, j]), .0034))
+    return join(o)
+
+
+def mail_skirt():
+    def fn(u, v): a = (u-.5)*np.radians(200); return np.array([(.168+.016*v)*np.sin(a), (.098+.012*v)*np.sign(np.cos(a))*np.abs(np.cos(a))**.8-.004+.006*np.sin(a*11)*v, .022-.125*v])
+    return mail(fn, 84, 18, .0050, .0008)
+
+
+def pelvis_cloth():
+    a = np.linspace(0, 2*np.pi, 60, endpoint=False); return gridmesh(np.array([[[r*np.cos(q), .62*r*np.sin(q)-.012, z] for q in a] for z, r in ((.15, .135), (.08, .148), (0, .160), (-.07, .150), (-.10, .10), (-.105, .001))]), True)
+
+
+def tasset(side):
+    """Thigh plate hanging from the last waist lame: ridged, rounded at the foot, with rolled edges."""
+    g = np.linspace(-1, 1, 60); P = []
+    for q in np.linspace(0, 1, 60):
+        hw = .076*(1-.52*np.clip((q-.60)/.40, 0, 1)**2.2)*(1-.08*q); P.append(np.stack([g*hw+side*.006*q, .012*np.sin(np.pi*q)-.030*g**2+.006*np.exp(-(g/.06)**2)+.0025*(np.abs(g) > .95)-.0016*np.exp(-((q-.10)/.012)**2), 0*g-.215*q], 1))
+    P = np.array(P); return join([gridmesh(P)]+[tube(c, .0024, 8) for c in (P[:, 0], P[:, -1], P[-1])]+[dome(P[5, k], Y, .0036) for k in (8, 30, 51)])
+
+
+def thigh(side):
+    L = R.THIGH; steel = [limb(-Z*L*.17, -Z*L*.87, .088, .066, Y, 40, 48, .07)]; st = []
+    for z, r in ((-.60*L, .0815), (-.79*L, .0735)): a, b = _strap(z, r, side); st.append(a); steel.append(b)
+    for k in np.linspace(-1.1, 1.1, 7): steel.append(dome(np.array([.0665*.92*np.sin(k), .0665*np.cos(k), -.855*L]), np.array([np.sin(k), np.cos(k), 0]), .0030))
+    return dict(limb=join(steel), leather=join(st), cloth=tube(np.array([[0, 0, .04], [0, 0, -.1], [0, .002, -L*.5], [0, 0, -L-.01]]), [.074, .077, .066, .054], 40))
+
+
+def knee(side):
+    """Poleyn: domed cop with a side wing and a lame above and below. Y points out of the kneecap."""
+    e = np.linspace(.02, 1.62, 44); a = np.linspace(0, 2*np.pi, 80, endpoint=False)
+    dome_ = gridmesh(np.array([[[.066*np.sin(q)*np.cos(b), -.004+.074*np.cos(q)+.0045*np.exp(-(np.cos(b)*np.sin(q)/.10)**2)*np.cos(q), .070*np.sin(q)*np.sin(b)] for b in a] for q in e]), True)
+    w = np.linspace(0, 2*np.pi, 60, endpoint=False); wing = gridmesh(np.array([[[side*(.0640+.011*np.sin(np.pi*r)), .004+r*.044*np.cos(q)-.016*r, r*(.050-.012*np.cos(2*q))*np.sin(q)] for q in w] for r in np.linspace(.02, 1, 12)]), True)
+    o = [dome_, wing, dome(np.array([side*.0665, -.002, 0]), side*X, .0060)]+[lame(sg*Z*.030, .0705, -112, 112, .042, sg*X, Y, sg*Z, -.004, 56, 10) for sg in (1, -1)]
+    return dict(limb=join(o), cloth=tube(np.array([[0, -.004, .05], [0, -.004, 0], [0, -.004, -.05]]), [.058, .057, .056], 30))
+
+
+def shin(side):
+    L = R.SHIN; o = [limb(-Z*L*.13, -Z*L*.96, .058, .042, Y, 44, 48, .17)]; a, b = _strap(-.40*L, .0665, side); o.append(b)
+    return dict(limb=join(o), leather=a, cloth=tube(np.array([[0, 0, .01], [0, -.012, -L*.35], [0, 0, -L]]), [.054, .056, .038], 30))
+
+
+def foot(side):
+    """Sabaton: overlapping lames to a rounded toe over a leather shoe. Origin at the ankle."""
+    o = []; h = R.ANKLE_HEIGHT; ys = np.linspace(-.012, .150, 8); k = np.linspace(-1, 1, 44)
+    for i, y in enumerate(ys):
+        P = []
+        for q in np.linspace(0, 1, 7):
+            v = np.clip((y+q*.030+.012)/.20, 0, 1); hw = .043+.007*np.sin(np.pi*min(1, v*1.1))-.014*v**4; top = .010-.062*v**.8+.0018*(q > .9)-.0012*i*0; P.append(np.stack([hw*np.sin(k*np.pi/2), 0*k+y+q*.030, -h+.012+(top+h-.012)*np.cos(k*np.pi/2)**.75+.003*np.exp(-(k/.08)**2)], 1))
+        o.append(gridmesh(np.array(P)))
+        for s_ in (-1, 1): p = P[4][22+s_*14]; o.append(dome(p, np.array([s_*.7, 0, .7]), .0026))
+    e = np.linspace(0, np.pi/2, 16); o.append(gridmesh(np.array([[[(.040*np.cos(q)**.8+1e-4)*np.sin(u*np.pi/2), .176+.034*np.sin(q), -h+.012+.030*np.cos(q)**.7*max(np.cos(u*np.pi/2), 0)**.75] for u in k] for q in e])))
+    sole = tube(np.array([[0, -.060, -h+.024], [0, 0, -h+.030], [0, .10, -h+.024], [0, .195, -h+.018]]), [.030, .034, .036, .018], 24)
+    return dict(limb=join(o), leather=sole, cloth=tube(np.array([[0, 0, .03], [0, -.004, -.02], [0, -.01, -.055]]), [.040, .040, .036], 24))
+
+
+def shoulder(side):
+    """Pauldron: shoulder cop with lames running down the upper arm. Shares the motion of chest and arm."""
+    e = np.linspace(.05, 1.72, 34); a = np.linspace(0, 2*np.pi, 72, endpoint=False); ax = R.unit([side*.55, .22, .80]); u = R.unit(np.cross(ax, Y)); v = np.cross(ax, u)
+    return join([gridmesh(np.array([[.077*(np.sin(q)*(np.cos(b)*u+np.sin(b)*v)+np.cos(q)*ax) for b in a] for q in e]), True)])
+
+
+def upper_arm(side):
+    L = R.UPPER_ARM; o = [lame(-Z*(.018+.030*i), .0765-.0052*i, -128, 128, .042, -X, R.unit([side*.7, .7, 0]), -Z, .001, 60, 9) for i in range(4)]+[limb(-Z*L*.42, -Z*L*.90, .056, .050, Y, 30, 44, .05)]
+    o = [o[0]]+[lame(-Z*(.018+.030*i), .0765-.0052*i, -128, 128, .042, np.cross(R.unit([side*.7, .7, 0]), -Z), R.unit([side*.7, .7, 0]), -Z, .001, 60, 9) for i in range(1, 4)]+[o[-1]]
+    return dict(limb=join(o[1:]), cloth=tube(np.array([[0, 0, .02], [0, 0, -L*.5], [0, 0, -L]]), [.058, .052, .046], 30))
+
+
+def elbow(side):
+    """Couter: Y points into the bend, so the cop sits at -Y with a small fan at the side."""
+    e = np.linspace(.03, 1.60, 34); a = np.linspace(0, 2*np.pi, 64, endpoint=False)
+    cop = gridmesh(np.array([[[.052*np.sin(q)*np.cos(b), .002-.062*np.cos(q), .056*np.sin(q)*np.sin(b)] for b in a] for q in e]), True)
+    return dict(limb=join([cop]+[lame(sg*Z*.022, .0545, -105, 105, .034, sg*-X, -Y, sg*Z, -.003, 48, 8) for sg in (1, -1)]), cloth=tube(np.array([[0, 0, .045], [0, 0, 0], [0, 0, -.045]]), [.046, .046, .044], 24))
+
+
+def forearm(side):
+    """Vambrace. Y runs from elbow to wrist, Z is the back of the arm."""
+    L = R.FOREARM; o = [limb(Y*L*.14, Y*L*.80, .047, .035, Z, 34, 48, .07)]; a = np.linspace(-np.pi, np.pi, 60)
+    st = join([tube(np.stack([.0475*np.sin(a)*.92, 0*a+L*.52+k, .0475*np.cos(a)], 1), .0036, 8, False) for k in (-.005, 0, .005)])
+    return dict(limb=join(o), leather=st, cloth=tube(np.array([[0, -.01, 0], [0, L*.5, 0], [0, L, 0]]), [.043, .038, .028], 24))
+
+
+def mirror(mesh):
+    """Left-hand copy of a right-hand part."""
+    v, f = mesh; return v*[-1, 1, 1], f[:, ::-1]
+
 
 # --- gauntlet, right hand. wrist at origin, fingers +Y, back of hand +Z, thumb -X
-FING = [(-.0315, .090, (.044, .027, .021), .0100), (-.0105, .096, (.048, .031, .022), .0104), (.0110, .092, (.044, .029, .021), .0100), (.0310, .083, (.035, .022, .019), .0090)]
 def finger(ls, r):
     """per joint: (leather, steel) in the joint's own space, +Y along the bone"""
     X, Z, Y = np.array([1., 0, 0]), np.array([0, 0, 1.]), np.array([0, 1., 0]); out = []
@@ -152,16 +225,21 @@ def hand_base():
     e = np.linspace(-np.pi/2, np.pi/2, 26); a = np.linspace(0, 2*np.pi, 48, endpoint=False); sp = lambda v, p: np.sign(v)*np.abs(v)**p
     lea.append(gridmesh(np.array([[np.array([.041*sp(np.cos(q), .45)*sp(np.cos(b), .7)*(1-.10*(q < 0)), .050+.054*sp(np.sin(q), .6), -.001+.0165*sp(np.cos(q), .5)*sp(np.sin(b), .8)]) for b in a] for q in e]), True))
     lea.append(tube(np.array([[-.022, .012, -.006], [-.036, .034, -.008], [-.046, .052, -.010]]), [.017, .0165, .012], 18))
-    lea.append(tube(np.array([[0, .02, 0], [0, -.05, 0], [0, -.16, 0]]), [.027, .029, .034], 24))
+    lea.append(tube(np.array([[0, .02, 0], [0, -.015, 0], [0, -.05, 0]]), [.027, .028, .027], 24))
     n = 5
     for i in range(n):       # metacarpal lames, arched across the back of the hand
         g = np.linspace(-1, 1, 44); y0 = .004+i*.0165; hw = .0405+.0016*i; prof = [(0, 0), (.25, .0007), (.5, .0014), (.75, .0021), (.90, .0028), (.96, .0036), (1., .0034), (1.015, .0024), (.99, .0006)]
         P = np.array([[np.array([(hw+dz*.6)*q, y0+k*.0235+.0035*(1-q*q), .0208+dz-.0150*np.abs(q)**2.6]) for q in g] for k, dz in prof]); steel.append(gridmesh(P)); steel += [dome(P[2, 4], [-1, 0, 1.0], .0022), dome(P[2, -5], [1, 0, 1.0], .0022)]
     g = np.linspace(-1, 1, 120); prof = [(0, 0, .2), (.2, .0004, .6), (.4, .0008, .9), (.6, .0010, 1.), (.8, .0008, .85), (.93, .0014, .5), (1., .0012, .35), (1.02, -.0004, .2)]      # knuckle plate, embossed gadlings
     steel.append(gridmesh(np.array([[np.array([.0450*q, .0865+k*.0175+.0045*(1-q*q), .0205+dz+.0062*e*np.abs(np.cos(q*np.pi*2-0))**1.1*(np.abs(q) < .97)-.0150*np.abs(q)**2.8-.0035*k]) for q in g] for k, dz, e in prof])))
+    return join(lea), join(steel)
+
+
+def cuff():
+    """Flared gauntlet cuff, in the frame that shares the bend of the wrist."""
+    steel = []
     y = np.linspace(.012, -.135, 40); r = np.interp(y, [-.135, -.06, -.012, .012], [.058, .044, .0335, .0335]); a = np.linspace(-np.pi, np.pi, 72, endpoint=False)
     P = np.array([[np.array([rr*1.04*np.sin(b), yy, rr*.86*np.cos(b)*(1+.05*np.exp(-(b/.15)**2))]) for b in a] for yy, rr in zip(y, r)]); steel.append(gridmesh(P, True))
     ring = lambda i, t: tube(np.concatenate([P[i], P[i][:2]]), t, 8); steel += [ring(-1, .0032), ring(12, .0012), ring(14, .0012)]
     for b in range(6, 72, 12): steel.append(dome(P[33, b], P[33, b]-[0, P[33, b][1], 0], .0030))
-    vam = limb(np.array([0, -.105, 0]), np.array([0, -.285, 0]), .037, .046, Z, bulge=.05); steel.append(vam)
-    return join(lea), join(steel)
+    return join(steel)

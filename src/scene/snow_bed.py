@@ -1,41 +1,94 @@
-"""The snow the knight lies in: drifts, the hollow pressed by his body, broken crust and drops of blood."""
+"""The snow around him. It is untouched until his body presses into it: the solved skeleton carves it frame by frame, the displaced
+snow piles up at the edge of every hollow, and clumps fly from each impact."""
 import numpy as np
-from scipy.interpolate import griddata
-from character import armour as G
+from numba import njit
+from scipy.ndimage import gaussian_filter, map_coordinates, minimum_filter
+from animation import spray
+from animation.body import solve
+from character import rigging as R
+from scene.layout import GROUND_0, snow_height, to_world
 from scene.materials import blood_in_snow, near_snow
 from utils.geometry import gridmesh, join
-from utils.helpers import new_object
+from utils.helpers import FPS, FRAME_COUNT, new_object
 from utils.noise import grid
 
+CELL, HALF, CENTRE = .006, 2.1, np.array([.20, -.10])               # carving grid, metres, world
+STAGES = [0., 4.95, 5.2, 6.45, 6.62, 6.75, 6.9, 7.1, 7.3, 7.5, 7.62, 7.8, 8.3, 9.]     # snow shapes stored as shape keys
 
-def ground(x, y):
-    R = np.hypot(x, y); g = lambda s_, z_, o, k=0: grid(np.atleast_2d(x/s_).astype(float), np.atleast_2d(y/s_).astype(float), z_, o, k).reshape(np.shape(x))
-    z = -.8-.33*y-.10*x+.20*np.exp(-(R/2.6)**2)+g(2.3, 1.7, 4)*.16*np.clip(R/2.5, 0, 1)+(g(1.0, 4.2, 4, 1)-.5)*.05*np.clip(R/2, .2, 1)+g(.30, 2.2, 5)*.030
-    return z
+PRINTS = [(.155, .37, .20), (-.105, .62, -.10), (.21, .93, .28), (-.03, 1.27, .05), (.30, 1.58, .22), (.08, 1.95, .02)]      # x, y, turned out (body coordinates)
 
 
-def build_snow_bed(Rb, subsurface=True):
-    """`Rb` is the body-to-world rotation matrix."""
-    segs = [(G.HIP(s)*[1, .9, 1], G.KNEE[s]) for s in (-1, 1)]+[(G.KNEE[s], G.ANK[s]) for s in (-1, 1)]+[(np.array([0, .2, -.6]), np.array([0, .5, -.7])), (np.array([.40, .36, -.72]), np.array([.46, .56, -.75]))]
-    r = np.r_[.0005, .02, np.geomspace(.04, 24, 760)]; a = np.linspace(0, 2*np.pi, 1100, endpoint=False); AA, RR = np.meshgrid(a, r); gx, gy = -.35+RR*np.cos(AA), .55+RR*np.sin(AA); gz = ground(gx, gy); dm = np.full(gx.shape, 9.)
-    for p0, p1 in segs:
-        p0, p1 = (Rb@p0)[:2], (Rb@p1)[:2]; e = p1-p0; t = np.clip(((gx-p0[0])*e[0]+(gy-p0[1])*e[1])/(e@e), 0, 1); dm = np.minimum(dm, np.hypot(gx-p0[0]-t*e[0], gy-p0[1]-t*e[1]))
-    rough = grid(gx/.07, gy/.07, 8.8, 5, 0); gz += -.085*np.exp(-(dm/.13)**2)+.045*np.exp(-((dm-.235+.10*rough)/.055)**2)*(1+1.3*rough)+rough*.028*np.exp(-(dm/.35)**2)
-    rng = np.random.default_rng(9); bs = np.zeros(gx.shape)     # drops of blood beside him
-    for k in range(46):
-        c = Rb@np.array([rng.normal(.40, .10), rng.normal(.40, .13), 0]); rad = rng.choice([.0025, .004, .0065, .009], p=[.4, .3, .2, .1]); bs = np.maximum(bs, np.clip(1.6-np.hypot(gx-c[0], gy-c[1])/rad, 0, 1))
-    bs[:] = 0; dr = []      # each drop is its own small soaked pit
-    for k in range(60):
-        c = Rb@np.array([rng.normal(.40, .10), rng.normal(.42, .13), 0]); rad = rng.choice([.0022, .0035, .0055, .008], p=[.42, .32, .18, .08]); i = np.unravel_index(np.argmin(np.hypot(gx-c[0], gy-c[1])), gx.shape); ph = rng.random()*6
-        a_ = np.linspace(0, 2*np.pi, 22, endpoint=False); q_ = np.linspace(0, 1, 5)[::-1]; rr_ = 1+.16*np.sin(2*a_+ph)+.12*np.sin(5*a_+2*ph)
-        for m_, (ox, oy) in enumerate([(0, 0)]+[tuple(rng.normal(0, 2.2, 2)) for _ in range(2)]):
-            r_ = rad*(1 if m_ == 0 else .28); xx_ = c[0]+ox*rad+np.outer(q_, np.cos(a_)*rr_)*r_; yy_ = c[1]+oy*rad+np.outer(q_, np.sin(a_)*rr_)*r_
-            w_ = (slice(max(0, i[0]-6), i[0]+7), slice(max(0, i[1]-6), i[1]+7)); zz_ = griddata((gx[w_].ravel(), gy[w_].ravel()), gz[w_].ravel(), (xx_, yy_), 'linear', fill_value=float(gz[i])); dr.append(gridmesh(np.stack([xx_, yy_, zz_+.0011+.0010*(1-q_[:, None]**2)], -1), True))
+def _capsules(t):
+    """His body as rounded bars (p0, p1, radius) in world space, for contact with snow."""
+    J = solve(round(t, 6)); o = []; at = lambda n, *v: J[n][0]+J[n][1]@np.array(v)
+    add = lambda a, b, r: o.append((*to_world(a), *to_world(b), r))
+    for x in (-.075, 0, .075): add(at('chest', x*1.25, -.075, -.06), at('chest', x, -.070, -.33), .118); add(at('pelvis', x, -.02, .06), at('pelvis', x, -.02, -.02), .125)
+    for s in 'rl':
+        T, S, A = J['thigh_'+s][0], J['shin_'+s][0], J['foot_'+s][0]; add(T, S, .078); add(S, S, .074); add(S, A, .056)
+        for x in (-.020, .020): add(at('foot_'+s, x, -.04, -R.ANKLE_HEIGHT+.026), at('foot_'+s, x*.8, .185, -R.ANKLE_HEIGHT+.026), .028)
+        E_, W = J['forearm_'+s][0], J['hand_'+s][0]; add(J['upperarm_'+s][0], E_, .060); add(E_, W, .048); add(at('cuff_'+s, 0, -.13, 0), at('cuff_'+s, 0, -.09, 0), .052)
+        for x in (-.024, 0, .024): add(at('hand_'+s, x, .0, 0), at('hand_'+s, x, .088, 0), .021)
+        for q, (_, _, ls, r) in enumerate(R.FINGERS):
+            for i in range(3): add(at(f'f{q}{i}_{s}', 0, 0, 0), at(f'f{q}{i}_{s}', 0, ls[i], 0), r+.003)
+    h = J['head']; add(h[0]+h[1]@np.array([0, .01, .09]), h[0]+h[1]@np.array([0, .03, .11]), .105); return np.array(o)
+
+
+@njit(fastmath=True)
+def _carve(H, caps, x0, y0, cell):
+    """Lower the height grid to just below every bar."""
+    n = H.shape[0]
+    for c in caps:
+        ax, ay, az, bx, by, bz, r = c; i0 = max(0, int((min(ay, by)-r-y0)/cell)); i1 = min(n-1, int((max(ay, by)+r-y0)/cell)+1); j0 = max(0, int((min(ax, bx)-r-x0)/cell)); j1 = min(n-1, int((max(ax, bx)+r-x0)/cell)+1)
+        ex, ey, ez = bx-ax, by-ay, bz-az; q = ex*ex+ey*ey+1e-9
+        for i in range(i0, i1+1):
+            for j in range(j0, j1+1):
+                x, y = x0+j*cell, y0+i*cell; u = min(1., max(0., ((x-ax)*ex+(y-ay)*ey)/q)); d2 = (x-ax-u*ex)**2+(y-ay-u*ey)**2
+                if d2 < r*r: H[i, j] = min(H[i, j], az+u*ez-np.sqrt(r*r-d2)-.002)
+
+
+def _stages():
+    """Snow displacement (carved minus original) at each stage, on the regular grid."""
+    n = int(2*HALF/CELL); xs = CENTRE[0]-HALF+np.arange(n)*CELL; ys = CENTRE[1]-HALF+np.arange(n)*CELL; X, Y = np.meshgrid(xs, ys); base = snow_height(X, Y).astype(np.float64); H = base.copy(); out = []; t = 0.
+    for x, y, turn in PRINTS:
+        d = np.array([np.sin(turn), np.cos(turn), 0]); c = np.array([x, y, 0]); g = float(snow_height(*to_world(c)[:2, None], False)[0])-GROUND_0; _carve(H, np.array([(*to_world(c-d*.075+[o, 0, g-.012]), *to_world(c+d*(.120-abs(o))+[o*.8, 0, g-.028]), .034) for o in (-.018, .018)]), xs[0], ys[0], CELL)
+    rough = grid(X/.055, Y/.055, 8.8, 5, 0); wide = grid(X/.22, Y/.22, 3.1, 4, 0); clod = grid(X/.028, Y/.028, 5.7, 4, 1)
+    for stage in STAGES:
+        while t <= stage+1e-6: _carve(H, _capsules(t), xs[0], ys[0], CELL); t += 1/FPS
+        cut = base-H; walls = gaussian_filter(minimum_filter(H, 3), 1.1)              # loose snow slumps a little at the edges
+        press = np.minimum(walls, H+.004)-base; free = np.clip(1-cut/.012, 0, 1)
+        pile = gaussian_filter(cut, 7)*1.05+gaussian_filter(cut, 16)*.55; pile = np.minimum(pile, .085)*np.clip(1+1.5*rough+1.2*wide, .05, 2.6)*free
+        # broken crust: ragged lumps close to every hollow
+        broken = np.clip(gaussian_filter(cut, 9)*45, 0, 1)*free*np.clip(clod-.42, 0, 1)*.050; out.append((press*(1-free*.0)+pile+broken).astype(np.float32))
+    return xs[0], ys[0], out
+
+
+def build_snow_bed(subsurface=True):
+    """Create the snow, key its shapes to the fall, and return a function that places the flying clumps for a given time."""
+    x0, y0, D = _stages(); centre = to_world(np.array([.2, -.25, 0]))[:2]
+    r = np.r_[.0005, .02, np.geomspace(.04, 24, 800)]; a = np.linspace(0, 2*np.pi, 1200, endpoint=False); AA, RR = np.meshgrid(a, r); gx, gy = centre[0]+RR*np.cos(AA), centre[1]+RR*np.sin(AA); gz = snow_height(gx, gy)
+    at = lambda d, x, y, o=1: map_coordinates(d, [(np.asarray(y)-y0)/CELL, (np.asarray(x)-x0)/CELL], order=o, mode='constant')
+    P = np.stack([gx, gy, gz], -1); V, F = gridmesh(P, True); SN = near_snow(subsurface); far = np.hypot(gx, gy)
+    ob = new_object('SnowBed', (V, F[:, ::-1]), SN, attrs=dict(rad=far, blood=np.zeros(gx.shape))); ob.shape_key_add(name='Untouched'); blocks = []
+    for k, d in enumerate(D):
+        s = ob.shape_key_add(name=f'Stage{k}'); W = V.copy(); W[:, 2] += at(d, gx, gy).ravel(); s.data.foreach_set('co', W.astype(np.float32).ravel()); blocks.append(s)
+    for fr in range(-1, FRAME_COUNT+1):
+        t = fr/FPS; i = int(np.clip(np.searchsorted(STAGES, t, 'right')-1, 0, len(D)-2)); u = float(np.clip((t-STAGES[i])/(STAGES[i+1]-STAGES[i]), 0, 1))
+        if fr > 5 and t > STAGES[-1]+.1: break
+        for k, s in enumerate(blocks): s.value = (1-u) if k == i else (u if k == i+1 else 0.); s.keyframe_insert('value', frame=fr)
+    # blood that has already fallen in front of him: each drop its own small soaked pit
+    rng = np.random.default_rng(9); dr = []
+    for k in range(120):
+        y = rng.normal(.31, .085) if k < 70 else rng.uniform(.45, 1.7); c = to_world(np.array([rng.normal(.02+.09*max(y-.4, 0), .055), y, 0])); rad = rng.choice([.0022, .0035, .0055, .008, .012], p=[.38, .30, .18, .10, .04]); ph = rng.random()*6; a_ = np.linspace(0, 2*np.pi, 22, endpoint=False); q_ = np.linspace(0, 1, 5)[::-1]; rr = 1+.16*np.sin(2*a_+ph)+.12*np.sin(5*a_+2*ph)
+        for m in range(3):
+            o = rng.normal(0, 2.2, 2)*rad*(m > 0); r_ = rad*(1 if m == 0 else .28); x, y = c[0]+o[0]+np.outer(q_, np.cos(a_)*rr)*r_, c[1]+o[1]+np.outer(q_, np.sin(a_)*rr)*r_; dr.append(gridmesh(np.stack([x, y, snow_height(x, y)+at(D[0], x, y)+.0009+.0010*(1-q_[:, None]**2)], -1), True))
     new_object('BloodDrops', join(dr), blood_in_snow())
-    SN = near_snow(subsurface); V, F = gridmesh(np.stack([gx, gy, gz], -1), True); new_object('SnowBed', (V, F[:, ::-1]), SN, attrs=dict(rad=RR, blood=bs))
-    crumbs = []
-    for k in range(520):       # broken crust thrown up around the body
-        sg = segs[rng.integers(len(segs))]; p = Rb@(sg[0]+(sg[1]-sg[0])*rng.random()); an = rng.uniform(0, 6.28); d = rng.uniform(.16, .50)*rng.uniform(.8, 1.4); q = np.array([p[0]+np.cos(an)*d, p[1]+np.sin(an)*d]); rs = rng.uniform(.002, .0125)*rng.random()**.6
-        e_ = np.linspace(.05, 3.09, 8); b_ = np.linspace(0, 2*np.pi, 10, endpoint=False); sq = rng.uniform(.6, 1.2, 3); z = ground(q[:1], q[1:])[0]+.012+.3*rs; pz = rng.random()*50
-        crumbs.append(gridmesh(np.array([[np.array([q[0], q[1], z])+rs*sq*np.array([np.sin(i)*np.cos(j), np.sin(i)*np.sin(j), np.cos(i)])*(1+.35*np.sin(3*j+pz)*np.sin(2*i+pz)) for j in b_] for i in e_]), True))
-    V, F = join(crumbs); new_object('SnowCrumbs', (V, F), SN, attrs=dict(rad=np.zeros(len(V)), blood=np.zeros(len(V))))
+    # clumps: one mesh, its vertices moved every frame
+    rng = np.random.default_rng(3); e_ = np.linspace(.05, 3.09, 8); b_ = np.linspace(0, 2*np.pi, 11, endpoint=False); shapes = []
+    for rad in spray.CLUMP_RADIUS:
+        sq = rng.uniform(.6, 1.2, 3); pz = rng.random()*50; shapes.append(gridmesh(np.array([[rad*sq*np.array([np.sin(i)*np.cos(j), np.sin(i)*np.sin(j), np.cos(i)])*(1+.35*np.sin(3*j+pz)*np.sin(2*i+pz)) for j in b_] for i in e_]), True))
+    CV, CF = join(shapes); n = len(shapes[0][0]); cl = new_object('SnowClumps', (CV, CF), SN, attrs=dict(rad=np.zeros(len(CV)), blood=np.zeros(len(CV)))); shape = CV.reshape(-1, n, 3); end = at(D[-1], spray.clumps(99)[0][:, 0], spray.clumps(99)[0][:, 1])
+
+    def update(t):
+        p, on = spray.clumps(t); landed = np.clip((t-spray.CT)/np.maximum(spray.LAND, .02), 0, 1); p = p.copy(); rest = snow_height(p[:, 0], p[:, 1])+end+spray.CLUMP_RADIUS*.35; p[:, 2] = np.where(landed >= 1, rest, np.maximum(p[:, 2], rest))
+        v = shape*np.where(on, 1, 0)[:, None, None]+p[:, None]-np.where(on, 0, 50)[:, None, None]*np.array([0, 0, 1]); cl.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); cl.data.update()
+    return update

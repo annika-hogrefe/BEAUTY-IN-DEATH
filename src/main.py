@@ -18,19 +18,18 @@ STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'distance.exr
 
 
 def knight_scene(quality, hold=False):
-    """The complete first-person scene, animated and ready to render."""
+    """The complete first-person scene, ready to render, and the function that places flying snow for a given time."""
     import bpy
-    from animation.body import animate_body
     from animation.camera import animate_camera
-    from character.knight import build_knight
+    from character.knight import animate_knight, build_knight
     from rendering.render_setup import configure_knight
-    from scene.lighting import light_knight
+    from scene.lighting import last_light, light_knight
     from scene.snow_bed import build_snow_bed
     q = CONFIG['quality'][quality]
     bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
-    rig = build_knight(); build_snow_bed(rig.rotation, q['subsurface_snow'])
-    animate_camera(scene); animate_body(rig); light_knight(scene, quality); configure_knight(scene, q, hold)
-    return scene
+    knight = build_knight(); update = build_snow_bed(q['subsurface_snow'])
+    animate_camera(scene); animate_knight(knight); light_knight(scene, quality); last_light(scene); configure_knight(scene, q, hold)
+    return scene, update
 
 
 def run_stage(stage, quality, frames=None):
@@ -49,18 +48,18 @@ def run_stage(stage, quality, frames=None):
         from animation.camera import HOLD_CUT
         from rendering.render_setup import render_frames
         last = HOLD_CUT+16 if q['separate_final_hold'] else FRAME_COUNT      # overlap for the invisible blend into the hold
-        render_frames(knight_scene(quality), frames or range(0, last, q['frame_step']), folder)
+        scene, update = knight_scene(quality); render_frames(scene, frames or range(0, last, q['frame_step']), folder, update)
     elif stage == 'hold':
         from rendering.render_setup import render_hold
-        if q['separate_final_hold']: render_hold(knight_scene(quality, hold=True), hold)
+        if q['separate_final_hold']: scene, update = knight_scene(quality, hold=True); render_hold(scene, hold, update)
     elif stage == 'finish':
         from rendering.finishing import finish
         still = hold if q['separate_final_hold'] and os.path.exists(hold) else None
         if frames:
-            finish(folder, None, q['output_size'], still, only=frames, png_dir=project_path('previews', f'stills_{quality}', ''))
+            finish(quality, folder, None, q['output_size'], still, only=frames, png_dir=project_path('previews', f'stills_{quality}', ''))
         else:
             out = project_path('final' if quality == 'final' else 'previews', f'three_arrows_{quality}.mp4')
-            finish(folder, out, q['output_size'], still, cache_path('sound.wav', quality)); print('film:', out)
+            finish(quality, folder, out, q['output_size'], still, cache_path('sound.wav', quality)); print('film:', out)
 
 
 def main():

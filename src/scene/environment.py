@@ -35,7 +35,8 @@ def build_landscape(scene, quality):
     PM = [forest_material('Needles', (.014, .034, .026), .7), forest_material('BranchSnow', (.80, .845, .90), .6), forest_material('Bark', (.03, .024, .02), .9)]
 
     # terrain in a view-adaptive polar grid
-    na, nr = int(2700*Q), int(2100*Q)
+    wide = (PLATE_YAW[1]-PLATE_YAW[0])/104       # keep the same detail per degree for any panorama width
+    na, nr = int(2700*Q*wide), int(2100*Q)
     az = np.radians(np.linspace(PLATE_YAW[0]-6, PLATE_YAW[1]+8, na)); rr = np.geomspace(2.5, 15500, nr)
     AZ, RR = np.meshgrid(az, rr); gx, gy = np.sin(AZ)*RR, np.cos(AZ)*RR
     Hs = gaussian_filter(H, 2.2); sy, sx = np.gradient(Hs, D); SL = np.hypot(sx, sy)
@@ -66,12 +67,14 @@ def build_landscape(scene, quality):
         line = 820+420*nn+rng.normal(0, 70, n)
         p = np.clip((line-h)/160, 0, 1)*np.clip((2.3-s)/.5, 0, 1)*np.clip((nn+.27+.5*n2)*6, 0, 1)*np.clip((d-12)/30, 0, 1)
         k = rng.random(n) < p*dens_scale; return x[k], y[k], h[k]
-    xs, ys, hs = scatter(int(2600000*max(Q, .4)), 8200, 420, 1.)
+    xs, ys, hs = scatter(int(2600000*max(Q, .4)*wide), 8200, 420, 1.)
     # framing trees on the knight's own slope: explicit (azimuth deg, distance m, height m)
     fr = [(-21.5, 62, 21), (-18.6, 78, 17), (-24.5, 74, 25), (-16.4, 104, 19), (-28, 58, 18), (-13.8, 150, 20), (-19.6, 135, 24), (-11.6, 205, 21), (-23, 112, 23), (-15.2, 190, 22), (-32, 80, 24), (-37, 66, 21), (-43, 90, 25),
           (22.4, 88, 19), (19.4, 130, 20), (24.6, 105, 24), (17.4, 180, 19), (27.5, 80, 22), (21, 170, 23), (14.8, 240, 19), (32, 95, 24)]
     for _ in range(260):
         s = rng.choice([-1, 1]); a = s*rng.uniform(9, 40); fr.append((a, rng.uniform(170, 460)*(1+4/abs(a)), rng.uniform(9, 24)))
+    for _ in range(170):       # further out to both sides
+        s = rng.choice([-1, 1]); fr.append((s*rng.uniform(40, 100), rng.uniform(75, 420), rng.uniform(12, 25)))
     fr = np.array(fr); fx, fy = np.sin(np.radians(fr[:, 0]))*fr[:, 1], np.cos(np.radians(fr[:, 0]))*fr[:, 1]; fh = samp(H, fx, fy)
     hero = np.r_[np.ones(len(fx), bool), np.hypot(xs, ys) < 900]
     size = np.r_[fr[:, 2], rng.uniform(9, 24, len(xs))*np.clip(1.15-hs/1600, .5, 1.1)]
@@ -110,7 +113,7 @@ def render_panorama(quality):
     """Render the landscape's colour, then its distance in km for the atmosphere stage."""
     bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
     build_landscape(scene, quality); sun = light_landscape(scene, quality); panorama_camera(scene)
-    render_setup.configure_panorama(scene, CONFIG['quality'][quality])
+    render_setup.configure_panorama(scene, CONFIG['quality'][quality]); scene.render.film_transparent = True      # the sky is composited later, so clouds can drift
     colour, distance = cache_path('landscape.exr', quality), cache_path('distance.exr', quality)
     if not os.path.exists(colour):
         render_setup.render_to(scene, colour)

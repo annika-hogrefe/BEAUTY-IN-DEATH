@@ -51,10 +51,10 @@ SNOW = (.80, .845, .90, 1)
 
 
 def frost(N, base, P, lo=.80, amt=1.):
-    """settled snow and rime on whatever faces the sky"""
-    nz = N('SeparateXYZ', {0: N('NewGeometry').outputs['Normal']}).outputs[2]
-    k = N.math('ADD', N.math('MULTIPLY', nz, .55), N.math('ADD', N.math('MULTIPLY', N.noise(P, 34, 6, .65), .55), N.math('MULTIPLY', N.noise(P, 9, 3), .38)))
-    f = N.math('MULTIPLY', N.step(k, lo, lo+.09), amt)
+    """Rime and snow that settled while he stood. It follows the plate, so nothing appears or melts when a limb turns."""
+    nz = N('SeparateXYZ', {0: N('TexCoord').outputs['Normal']}).outputs[2]
+    k = N.math('ADD', N.math('MULTIPLY', nz, .55), N.math('ADD', N.math('MULTIPLY', N.noise(P, 62, 8, .70), .60), N.math('MULTIPLY', N.noise(P, 9, 3), .38)))
+    f = N.math('MULTIPLY', N.step(k, lo, lo+.20), N.math('MULTIPLY', amt, .85))
     bmp = N('Bump', {'Strength': .8, 'Distance': .002, 'Height': N.noise(P, 420, 3)}).outputs[0]
     return N.shmix(f, base, N('BsdfPrincipled', {'Base Color': SNOW, 'Roughness': .7, 'Normal': bmp}).outputs[0])
 
@@ -71,7 +71,7 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     grime = N.math('MAXIMUM', N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .55)), .80, 1.02), N.step(cav, .497, .47))
     col = N.mix(grime, (.285*dark, .30*dark, .325*dark, 1), (.060, .055, .052, 1)); col = N.mix(scr, col, (.68, .70, .73, 1))
     rust = N.step(N.math('ADD', N.math('MULTIPLY', grime, .4), N.noise(P, 46, 7, .7)), .86, 1.02); col = N.mix(N.math('MULTIPLY', rust, .75), col, (.115, .048, .022, 1))
-    ro = N.math('ADD', N.math('ADD', .24, N.math('MULTIPLY', mid, .22)), N.math('MULTIPLY', grime, .26)); met = N.math('SUBTRACT', 1., N.math('MULTIPLY', rust, .8))
+    ro = N.math('ADD', N.math('ADD', .33, N.math('MULTIPLY', mid, .22)), N.math('MULTIPLY', grime, .26)); met = N.math('SUBTRACT', 1., N.math('MULTIPLY', rust, .8))
     ht = N.math('ADD', N.math('ADD', N.math('MULTIPLY', mid, .5), N.math('MULTIPLY', scr, -.35)), N.math('MULTIPLY', fine, .10)); bmp = N('Bump', {'Strength': .30, 'Distance': .0012, 'Height': ht}).outputs[0]
     b = N('BsdfPrincipled', {'Base Color': col, 'Metallic': met, 'Roughness': ro, 'Normal': bmp}); sh = frost(N, b.outputs[0], P, lo, amt)
     if wounds:
@@ -116,7 +116,7 @@ def near_snow(subsurface=True):
     cr = N('TexVoronoi', {'Vector': P, 'Scale': 900.}, feature='F1'); sp = N.math('MULTIPLY', N.step(N('SeparateXYZ', {0: cr.outputs['Color']}).outputs[0], .93, .97), N.step(d, 3., .8))
     c = N.mix(N.math('MULTIPLY', N.noise(P, 5, 5), .30), SNOW, (.66, .73, .82, 1)); c = N.mix(N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 190, 4), .5), .7)), .35, .75), c, (.16, .008, .008, 1))
     s = N('BsdfPrincipled', {'Base Color': c, 'Roughness': N.mix(sp, (.62, .62, .62, 1), (.12, .12, .12, 1)), 'Subsurface Weight': .35 if subsurface else 0., 'Subsurface Radius': (.012, .018, .026), 'Subsurface Scale': 1., 'Specular IOR Level': .35, 'Normal': bmp}).outputs[0]
-    f = N.step(N.math('ADD', d, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, .5, 5), .5), 9.)), 11., 20.); N.out(N.shmix(f, s, N('BsdfTransparent').outputs[0]), ((.76, .81, .87), 0., .7)); return m
+    N.out(s, ((.76, .81, .87), 0., .7)); return m
 
 
 def sinew():
@@ -124,4 +124,4 @@ def sinew():
 
 
 def blood_in_snow():
-    m, N = new_material('BloodInSnow'); N.out(N('BsdfPrincipled', {'Base Color': (.115, .005, .005, 1), 'Roughness': .6, 'Specular IOR Level': .2}).outputs[0]); return m
+    m, N = new_material('BloodInSnow'); N.out(N('BsdfPrincipled', {'Base Color': (.27, .010, .009, 1), 'Roughness': .5, 'Specular IOR Level': .2}).outputs[0]); return m

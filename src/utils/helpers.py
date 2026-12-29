@@ -1,5 +1,6 @@
 """Shared helpers: configuration, paths, EXR files, natural drift, and small Blender builders."""
 import json, os
+from functools import lru_cache
 import numpy as np
 from scipy.interpolate import CubicSpline
 import OpenEXR
@@ -44,9 +45,14 @@ def read_rgb(path):
     return np.stack([d[c] for c in 'RGB'], -1) if 'R' in d else d['RGB']
 
 
+@lru_cache(maxsize=None)
+def _drift(seed, rate):
+    k = np.arange(-3, DURATION+4, 1/rate); return CubicSpline(k, np.random.default_rng(seed).normal(0, .55, len(k)))
+
+
 def wander(t, seed, rate):
     """Smooth band-limited drift in about [-1, 1]; `rate` is roughly the number of changes per second."""
-    r = np.random.default_rng(seed); k = np.arange(-3, DURATION+4, 1/rate); return CubicSpline(k, r.normal(0, .55, len(k)))(t)
+    return _drift(seed, rate)(t)
 
 
 # --- Blender builders. bpy is only imported by the stages that need it.
