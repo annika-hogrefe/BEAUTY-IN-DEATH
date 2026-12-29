@@ -1,4 +1,5 @@
-"""The performance, as plain key tables: he stands wounded, his legs fail, he falls into the snow, and he lifts his head once more.
+"""The performance, as plain key tables: he staggers a few steps through the snow, his knees give way, he pitches forward onto his
+hands, turns his head to the view, and at last looks up.
 
 Times are seconds. Every channel drives the skeleton; nothing here moves the camera directly except where he turns his head."""
 import numpy as np
@@ -10,24 +11,34 @@ def channel(*keys):
     k = np.array(keys, float); f = PchipInterpolator(k[:, 0], k[:, 1:]); return lambda t: f(np.clip(t, k[0, 0], k[-1, 0]))
 
 
-# moments of contact: (time, x, y in body coordinates, strength)
-SEAT, HAND, SHOULDER, HEAD = 6.78, 6.86, 7.52, 7.66
-IMPACTS = [(HAND, .50, .02, .40), (SEAT, .05, -.40, 1.0), (SHOULDER, .22, -.88, .9), (6.62, .10, .32, .3), (7.95, .62, -.52, .3)]
+# --- walking: where each foot stands first, then (side, leaves the snow, lands, x, y, toes out). He stops at the origin.
+START = dict(r=(.105, -1.62, 9), l=(-.115, -1.34, 8))
+STEPS = [('r', .10, .80, .110, -.98, 10), ('l', 1.08, 1.80, -.135, -.66, 9), ('r', 2.12, 2.84, .090, -.34, 8), ('l', 3.22, 3.98, -.130, -.06, 12), ('r', 4.42, 5.06, .125, -.02, 12)]
 
-LIGHT_ARRIVES = (13.4, 17.3)                            # low sun reaches the slope he lies on
+# --- moments of contact
+KNEES, HAND_L, HAND_R = 6.42, 7.94, 8.10
+KNEE_R, KNEE_L = (.125, .425), (-.130, .370)              # where his knees sink in: x, y
+PALM_R, PALM_L = (.235, .82), (-.225, .89)               # where his hands plunge in
+PUSH_R, PUSH_L = (.200, .47), (-.225, .50)                # and where he drags them to push himself up
+# (time, x, y in body coordinates, strength)
+IMPACTS = [(b, x, y+.10, .11) for _, _, b, x, y, _ in STEPS]+[(KNEES, *KNEE_R, .17), (KNEES+.05, *KNEE_L, .15), (HAND_L, *PALM_L, .85), (HAND_R, *PALM_R, .65)]
 
-# pelvis centre: x, y, height above the snow. It sinks, is caught for a moment by shaking legs, then simply drops.
-PELVIS = channel((-1, 0, -.02, .925), (0, 0, -.02, .925), (1.6, .012, -.015, .922), (3.2, -.012, -.02, .918), (4.4, .01, -.03, .910), (5.0, .045, -.045, .885), (5.35, .035, -.06, .815), (5.70, .015, -.09, .690),
-                 (5.95, .012, -.10, .668), (6.15, .025, -.125, .640), (6.35, .035, -.19, .545), (6.55, .045, -.28, .360), (SEAT, .055, -.375, .118), (6.88, .057, -.385, .132), (7.05, .06, -.39, .120), (7.6, .07, -.40, .112), (9, .07, -.40, .110), (25, .07, -.40, .110))
+LIGHT_ARRIVES = (13.6, 17.6)                            # low sun reaches the slope he kneels on
+
+# pelvis after he has stopped walking: x, y. Its height follows from legs and knees (see body.py).
+PELVIS = channel((5.0, .0, .0), (5.5, .012, .015), (6.0, .005, .055), (KNEES, 0, .125), (6.62, 0, .118), (7.1, .004, .155), (7.55, .0, .225), (HAND_L, -.005, .310), (8.25, -.004, .325), (8.8, 0, .310), (11.6, 0, .290), (13.4, .010, .190), (15, .012, .150), (18.5, .012, .145), (21.5, .012, .125), (25, .012, .122))
+SINK = channel((5.05, 0), (5.45, .035), (5.75, .10), (6.05, .235), (KNEES, 1))          # 0 standing .. 1 on his knees
 # lean forward, lean right, turn right
-PELVIS_LEAN = channel((-1, 4, 0, 0), (3, 5, 1, 0), (4.6, 7, 2, 0), (5.7, 16, 2, 1), (6.2, 14, 4, 2), (6.55, 2, 6, 3), (SEAT, -14, 8, 4), (7.2, -24, 10, 3), (7.55, -38, 10, 0), (8, -40, 9, -1), (25, -41, 8, -2))
-CHEST_LEAN = channel((-1, 1, 0, 0), (0, 1, 0, 0), (1.8, 3, -1, 1), (3.4, 2, 1, 0), (4.5, 6, 2, 0), (5.0, 3, 5, 1), (5.4, 14, 2, 2), (5.75, 24, 2, 3), (6.15, 23, 5, 4), (6.5, 15, 13, 7), (SEAT, 11, 22, 9), (6.95, 4, 25, 9), (7.2, -14, 24, 7),
-                     (7.4, -33, 20, 3), (SHOULDER, -47, 16, 0), (7.68, -43, 15, -1), (7.95, -46, 14, -2), (9, -47, 13, -3), (12, -47, 13, -3), (14.5, -45, 11, -3), (25, -46.5, 11, -4))
+PELVIS_LEAN = channel((-1, 8, 0, 0), (4, 9, 0, 0), (5.6, 10, 0, 0), (6.1, 15, -2, 0), (KNEES, 9, -5, 0), (7.0, 16, -5, 0), (7.55, 34, -5, 0), (HAND_L, 68, -6, 0), (8.25, 80, -6, 0), (11.6, 80, -6, 0), (13.4, 76, -5, -4), (18.5, 74, -5, -7), (21.5, 72, -5, -8), (25, 72, -5, -8))
+CHEST_LEAN = channel((-1, 4, 0, 0), (1.5, 6, 1, 0), (3.5, 6, -1, 0), (4.8, 10, 1, 1), (5.5, 9, 3, 2), (6.0, 16, 2, 1), (KNEES, 17, 0, 0), (6.62, 27, -1, -1), (7.1, 29, 1, 0), (7.55, 48, -2, 2), (HAND_L, 80, -8, 6), (8.25, 95, -9, 2), (8.8, 93, -8, 0), (11.6, 92, -8, -1),
+                     (12.6, 88, -9, -7), (14, 76, -9, -14), (16, 73, -9, -17), (18.5, 73, -9, -17), (21.5, 67, -9, -18), (25, 68, -9, -18))
 
-# where the eyes point, relative to the final view: right, up, tilt (negative: head hangs to his right)
-GAZE = channel((-1, -38, -75, 1), (0, -38, -75.5, 1), (2.0, -39, -78.5, -.5), (3.6, -37, -75.5, 1.5), (4.5, -38, -76.5, 2), (5.0, -36, -70, 4), (5.45, -37, -69, 0), (5.85, -36, -69, -3), (6.2, -30, -64, -6), (6.5, -14, -57, -10), (SEAT, -2, -53, -13),
-               (7.0, 3, -45, -17), (7.25, 6, -33, -23), (SHOULDER, 7, -18, -31), (HEAD, 7, -13, -36), (7.9, 2, -20, -32), (8.4, -12, -31, -27), (9.6, -26, -38, -22), (11.0, -25.5, -37, -21), (12.0, -19, -27, -20.5), (12.7, -16, -23, -19.5),
-               (13.9, -7, -11, -13.5), (15.0, -1.5, -1.5, -8), (15.8, -.3, 1.8, -5.8), (17.2, .2, 3.6, -3.8), (19, .1, 3.9, -3.0), (25, 0, 3.2, -2.6))
+# where the eyes point, relative to the final view: right, up, tilt (negative: head tips to his right)
+_Y = 52.
+GAZE = channel((-1, _Y, -78, 0), (0, _Y, -78, 0), (.8, _Y+2, -79, 1.5), (1.8, _Y-2, -77, -1.5), (2.8, _Y+2, -80, 1.5), (4.0, _Y-2, -78, -1), (5.0, _Y, -80, 1), (5.6, _Y+1, -78, 2), (6.0, _Y+2, -75, 3), (KNEES, _Y+2, -74, 4), (6.7, _Y+1, -80, 3), (7.2, _Y, -78, 1),
+               (7.62, _Y-4, -80, -2), (HAND_L, _Y-4, -87, -5), (8.25, _Y-1, -91, -4), (8.8, _Y, -114, -2), (9.6, _Y, -128, -1), (10.15, _Y, -112, -3), (10.8, _Y-3, -66, -17), (11.3, _Y-11, -47, -33), (11.8, _Y-20, -33, -38), (12.5, _Y-30, -20, -33),
+               (13.4, 9, -10, -23), (14.5, 3.5, -3.5, -13), (15.8, 1, .5, -6.5), (17.2, .3, 2.2, -4), (18.6, 0, 3.0, -3), (19.8, 0, 7.5, -2.6), (21.2, 0, 13.0, -2.2), (22.2, 0, 14.5, -2), (25, 0, 14.0, -1.6))
+EYES = channel((-1, -29), (6.4, -28), (7.6, -10), (8.8, -20), (9.6, -26), (10.6, 0), (12, 14), (15, 20), (18.5, 21), (21.5, 26), (25, 26))      # how far the eyes are rolled up in the skull
 
 _real = CONFIG['camera_realism']; _tau = np.linspace(0, .60, 31); _w, _z = 2*np.pi*2.3, .58          # a head on a neck: 2.3 Hz, moderately damped
 _h = np.exp(-_z*_w*_tau)*np.sin(_w*np.sqrt(1-_z*_z)*_tau); _h /= _h.sum()
@@ -38,16 +49,8 @@ def gaze(t):
     q = GAZE(t); k = _real['head_inertia']; return q+(k['amount'] if k['enabled'] else 0)*(np.tensordot(_h, GAZE(t+.055-_tau), 1)-q)
 
 
-# ankles: x, y, height of the sole above the snow, toes up (degrees), toes out
-FOOT_R = channel((-1, .125, -.03, -.055, 0, 9), (4.7, .125, -.03, -.055, 0, 9), (4.92, .15, .01, .015, 4, 10), (5.15, .175, .045, -.05, 0, 12), (6.2, .175, .05, -.05, 0, 12), (6.5, .185, .17, -.045, 8, 14), (SEAT, .20, .33, -.03, 24, 18), (7.1, .215, .405, -.02, 40, 22), (7.6, .225, .425, -.03, 50, 26), (25, .225, .43, -.035, 52, 27))
-FOOT_L = channel((-1, -.120, .02, -.055, 0, 8), (6.25, -.120, .02, -.055, 0, 8), (6.55, -.130, .07, -.05, 2, 8), (SEAT, -.150, .15, -.05, 8, 10), (7.3, -.165, .20, -.05, 10, 12), (7.6, -.17, .215, -.05, 12, 14), (25, -.172, .22, -.052, 12, 15))
-# which way each knee falls: outward component
-KNEE_OUT_R = channel((-1, .10), (5.2, .10), (5.9, -.05), (6.5, .20), (7.2, .45), (8, .60), (25, .62)); KNEE_OUT_L = channel((-1, .10), (5.2, .10), (5.9, -.10), (6.6, .12), (7.4, .30), (8.4, .42), (25, .44))
-
-# breaths: (start of inhale, inhale s, exhale s, depth). They shorten, are knocked out of him, falter, then grow faint and far apart.
-STEP = 5.15                                               # the one stumbling step
-
-BREATHS = [(-.5, .8, 1.2, 1.), (1.6, .75, 1.15, 1.05), (3.5, .6, .95, 1.1), (5.05, .45, .6, 1.), (6.12, .42, .30, 1.2), (6.95, .38, .32, 1.3), (8.35, .75, 1.0, 1.15), (10.1, .8, 1.25, 1.), (12.2, .85, 1.35, .85), (14.5, .9, 1.5, .62), (17.2, 1., 1.8, .40), (20.4, 1.1, 2.5, .24)]
+# breaths: (start of inhale, inhale s, exhale s, depth). Laboured by the walk, knocked out of him twice, then faint and far apart.
+BREATHS = [(-.4, .6, .95, 1.), (1.25, .55, .95, 1.05), (2.85, .55, .9, 1.1), (4.4, .55, .85, 1.15), (5.85, .42, .34, 1.2), (7.05, .5, .42, 1.25), (8.45, .7, .95, 1.2), (10.2, .75, 1.1, 1.05), (12.1, .85, 1.35, .88), (14.5, .9, 1.5, .64), (17.2, 1., 1.8, .42), (20.4, 1.1, 2.5, .24)]
 
 
 def ring(t, t0, amplitude, hz, decay):
@@ -57,4 +60,16 @@ def ring(t, t0, amplitude, hz, decay):
 
 def frailty(t):
     """How much his body shakes and drifts: worst as he falls, almost gone at the end."""
-    return float(np.interp(t, [0, 4, 5.2, 7.6, 9, 12, 14, 17, 20, 22.5, 24], [.75, .95, 1.5, 1.4, .8, 1.0, .9, .40, .16, .05, .03]))
+    return float(np.interp(t, [0, 4, 5.2, 7.6, 9, 12, 14, 17, 20, 22.5, 24], [.8, .95, 1.4, 1.3, 1.05, 1.0, .85, .40, .16, .05, .03]))
+
+
+# ------------------------------------------------------------------------------------------------ feet while walking
+def foot(side, t):
+    """Sole position while walking: x, y, height above the snow, toes up (degrees), toes out."""
+    x, y, toe = START[side]
+    for s, a, b, x1, y1, o1 in STEPS:
+        if s != side or t <= a-.16: continue
+        if t >= b: x, y, toe = x1, y1, o1; continue
+        u = np.clip((t-a)/(b-a), 0, 1); w = u*u*(3-2*u); heel = np.interp(t, [a-.16, a+.05, a+.45*(b-a), b-.10, b], [0, -26, -12, 9, 0])
+        return np.array([x+(x1-x)*w+(.02 if side == 'r' else -.02)*np.sin(np.pi*u), y+(y1-y)*w, -.055+.115*np.sin(np.pi*u**.85)**1.2+.0022*max(-heel, 0), heel, toe+(o1-toe)*w])
+    return np.array([x, y, -.055, 0, toe], float)

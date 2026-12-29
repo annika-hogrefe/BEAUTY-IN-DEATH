@@ -19,7 +19,7 @@ def cam_matrix(t):
     p, r = solve(round(float(t), 6))['eye']; return BODY_TO_WORLD@r@_LOOK, to_world(p)
 
 
-_focus = PchipInterpolator([-1, 0, 5, 6.5, 7.5, 8.5, 11, 13, 14.6, 25], np.log([.42, .42, .5, .7, 1.2, 1.1, 1.3, 5, 40, 200]))
+_focus = PchipInterpolator([-1, 5, 6.4, 7.4, 7.9, 8.5, 10.3, 11.2, 12.4, 14, 25], np.log([.50, .50, .55, .55, .60, .42, .42, 1.2, 8, 60, 200]))
 def focus_log(t): return _focus(np.clip(t, -1, 25))      # log of the distance his eyes focus at
 
 

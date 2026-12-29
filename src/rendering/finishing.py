@@ -74,7 +74,7 @@ def splat(img, z, X0, Y0, X1, Y1, D, R, FD, aper, foc, col, gain):
 def smooth(a, b, x): x = np.clip((x-a)/(b-a), 0, 1); return x*x*(3-2*x)
 
 
-EXPOSURE = [1.75, 1.70, 1.42, 1.42]          # the eye adapts as he looks from the snow to the bright sky (0, 9, 14 and 21 s)
+EXPOSURE = [1.75, 1.70, 1.42, 1.42]          # the eye adapts as he looks from the snow to the bright sky (0, 10, 14 and 21 s)
 
 
 def amount(name): k = CONFIG['atmosphere'][name]; return k['amount']*k['enabled']
@@ -157,7 +157,7 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
             for a_, b_, d_, r_, o_ in zip(x0_[ok]/q, y0_[ok]/q, d0_[ok], fr_[ok], fo[ok]): clear *= 1-o_*min(1, d_/.5)*np.exp(-((gx-a_)**2+(gy-b_)**2)/(r_/d_*F/q)**2)*np.clip((sz-d_)/r_+.6, 0, 1)
             tex = np.clip(.95+1.3*grid(gx/sw*5-t*.8, gy/sw*5+t*.5, t*.9, 5, 0), .3, 1.5); m_ = cv2.resize(np.clip((1-clear)*tex, 0, .42).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]; im = im*(1-m_)+SC*.86*m_
         v = vapour(t)[..., None]; im = im+(np.array([.56, .585, .635], np.float32)-im)*np.clip(v*amount('breath_vapour'), 0, .55)
-        out = grade(np.maximum(im, 0)*float(np.interp(t, [0, 9, 14, 21], EXPOSURE)), fr)
+        out = grade(np.maximum(im, 0)*float(np.interp(t, [0, 10, 14, 21], EXPOSURE)), fr)
         if png_dir: cv2.imwrite(os.path.join(png_dir, f'{fr:04d}.png'), out)
         else: ff.stdin.write(out.tobytes())
     if not png_dir:

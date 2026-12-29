@@ -2,8 +2,11 @@
 
 No plate of either arm may enter the breastplate, a shaft or a leg; bones keep their length; joints stay within human range; nothing jumps."""
 import os, sys
+os.environ.setdefault('OMP_NUM_THREADS', '1')
+from multiprocessing import get_context
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 import numpy as np
+from animation import collapse as C
 from animation.body import _SHAFTS, solve
 from character import armour as G, rigging as R
 from utils.helpers import FPS, FRAME_COUNT
@@ -18,27 +21,46 @@ def arm_parts(side):
     for i, (a, b) in enumerate(G.finger(R.THUMB_LENGTHS+(.004,), R.THUMB_RADIUS)[:2]): o[f't{i}'] = thin(flip(b), 200)
     return o
 
-PARTS = {s: arm_parts(s) for s in 'rl'}; worst = {}; fail = 0; prev = None; jump = {}; neck = []
-def note(kind, depth, t):
-    if depth > worst.get(kind, (0,))[0]: worst[kind] = (depth, t)
-for fr in range(0, FRAME_COUNT, 2):
-    t = fr/FPS; J = solve(round(t, 6)); P, Q = J['chest']
-    for s, parts in PARTS.items():
-        for n, v in parts.items():
-            p, r = J[f'{n}_{s}']; w = v@r.T+p; q = (w-P)@Q; group = n if n in ('hand', 'cuff', 'forearm', 'elbow') else ('fingers' if n[0] == 'f' else 'thumb')
-            inside = (-q[:, 2] > .0) & (-q[:, 2] < .42) & (q[:, 1] > -.06); d = G.chest_front(q[inside]) if inside.any() else np.ones(1); note(f'{group}_{s} in breastplate', float(-d.min()), t)
-            for a, u, L in _SHAFTS: k = np.clip((q-a)@u, .012, L); note(f'{group}_{s} in shaft', float(.0047-np.linalg.norm(q-a-k[:, None]*u, axis=1).min()), t)
-            for l in 'rl':
-                for bone, rad, L in (('thigh', .088, R.THIGH), ('shin', .064, R.SHIN)):
-                    b, br = J[f'{bone}_{l}']; c = (w-b)@br; on = (c[:, 2] < -.09) & (c[:, 2] > -.9*L); note(f'{group}_{s} in {bone}', float((rad*(1+.20*c[:, 2]/L if bone == 'thigh' else 1)-np.hypot(c[:, 0]/.92, c[:, 1]))[on].max()) if on.any() else 0, t)
-        assert abs(np.linalg.norm(J['shoulder_'+s][0]-J['elbow_'+s][0])-R.UPPER_ARM) < 1e-6 and abs(np.linalg.norm(J['elbow_'+s][0]-J['hand_'+s][0])-R.FOREARM) < 1e-6
-        assert abs(np.linalg.norm(J['thigh_'+s][0]-J['shin_'+s][0])-R.THIGH) < 1e-6 and abs(np.linalg.norm(J['shin_'+s][0]-J['foot_'+s][0])-R.SHIN) < 1e-6
-    neck.append((R.angle_between(J['chest'][1], J['head'][1]), t))
+PARTS = {s: arm_parts(s) for s in 'rl'}; worst = {}; fail = 0; jump = {}; neck = []
+
+
+def frames(share):
+    """Check every fourth pair of frames, offset by `share`, so four processes cover them all."""
+    worst, neck = {}, []
+    def note(kind, depth, t):
+        if depth > worst.get(kind, (0,))[0]: worst[kind] = (depth, t)
+    for fr in range(2*share, FRAME_COUNT, 8):
+        t = fr/FPS; J = solve(round(t, 6)); P, Q = J['chest']
+        for s, parts in PARTS.items():
+            for n, v in parts.items():
+                p, r = J[f'{n}_{s}']; w = v@r.T+p; q = (w-P)@Q; group = n if n in ('hand', 'cuff', 'forearm', 'elbow') else ('fingers' if n[0] == 'f' else 'thumb')
+                inside = (-q[:, 2] > .0) & (-q[:, 2] < .42) & (q[:, 1] > -.06); d = G.chest_front(q[inside]) if inside.any() else np.ones(1); note(f'{group}_{s} in breastplate', float(-d.min()), t)
+                for a, u, L in _SHAFTS: k = np.clip((q-a)@u, .012, L); note(f'{group}_{s} in shaft', float(.0047-np.linalg.norm(q-a-k[:, None]*u, axis=1).min()), t)
+                for l in 'rl':
+                    for bone, rad, L in (('thigh', .088, R.THIGH), ('shin', .064, R.SHIN)):
+                        b, br = J[f'{bone}_{l}']; c = (w-b)@br; on = (c[:, 2] < -.09) & (c[:, 2] > -.9*L); note(f'{group}_{s} in {bone}', float((rad*(1+.20*c[:, 2]/L if bone == 'thigh' else 1)-np.hypot(c[:, 0]/.92, c[:, 1]))[on].max()) if on.any() else 0, t)
+            assert abs(np.linalg.norm(J['shoulder_'+s][0]-J['elbow_'+s][0])-R.UPPER_ARM) < 1e-6 and abs(np.linalg.norm(J['elbow_'+s][0]-J['hand_'+s][0])-R.FOREARM) < 1e-6
+            assert abs(np.linalg.norm(J['thigh_'+s][0]-J['shin_'+s][0])-R.THIGH) < 1e-6 and abs(np.linalg.norm(J['shin_'+s][0]-J['foot_'+s][0])-R.SHIN) < 1e-6
+        neck.append((R.angle_between(J['chest'][1], J['head'][1]), t))
+    return worst, neck
+
+
+with get_context('fork').Pool(4) as pool:
+    for w_, n_ in pool.map(frames, range(4)):
+        neck += n_
+        for k, v in w_.items(): worst[k] = max(worst.get(k, (0, 0)), v)
 for fr in range(1, FRAME_COUNT):
     A, B = solve(round((fr-1)/FPS, 6)), solve(round(fr/FPS, 6))
-    for n in ('eye', 'hand_r', 'hand_l', 'shin_r', 'shin_l', 'foot_r', 'elbow_r', 'elbow_l'): v = np.linalg.norm(A[n][0]-B[n][0])*FPS; jump[n] = max(jump.get(n, (0, 0)), (v, fr/FPS))
+    for n in ('eye', 'hand_r', 'hand_l', 'shin_r', 'shin_l', 'foot_r', 'foot_l', 'elbow_r', 'elbow_l'): v = np.linalg.norm(A[n][0]-B[n][0])*FPS; jump[n] = max(jump.get(n, (0, 0)), (v, fr/FPS))
 print('deepest contact, millimetres (0 = never touches):')
 for k, (d, t) in sorted(worst.items(), key=lambda q: -q[1][0]):
     bad = d > .004; fail += bad; print(f'  {k:28s}{d*1000:6.1f} at {t:5.2f} s {"  <-- CLIPS" if bad else ""}')
+slide = 0
+for fr in range(int(C.STEPS[0][1]*FPS), int(5.2*FPS)):          # a planted foot must not slide
+    t = fr/FPS
+    for s in 'rl':
+        if any(q[0] == s and q[1]-.2 < t < q[2]+.1 for q in C.STEPS): continue
+        slide = max(slide, np.linalg.norm(solve(round(t, 6))['foot_'+s][0]-solve(round(t+1/FPS, 6))['foot_'+s][0]))
+print('largest slide of a planted foot: %.1f mm per frame' % (slide*1000)); fail += slide > .003
 print('largest neck bend', '%.0f deg at %.1f s' % max(neck)); print('top speeds (m/s):', {k: f'{v:.1f} at {t:.2f}s' for k, (v, t) in jump.items()})
 sys.exit(bool(fail))

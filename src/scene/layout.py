@@ -12,7 +12,7 @@ PLATE_YAW = tuple(_s['panorama_yaw_degrees'])        # part of the horizon rende
 PLATE_EL = tuple(_s['panorama_elevation_degrees'])
 
 # --- the ground he stands and falls on -------------------------------------------------------------------------------
-BODY_YAW = -38.0                                       # he faces this far left of the final view
+BODY_YAW = 52.0                                        # he walks this far to the right of the final view, across the slope
 _a = np.radians(-BODY_YAW)
 BODY_TO_WORLD = np.array([[np.cos(_a), -np.sin(_a), 0], [np.sin(_a), np.cos(_a), 0], [0, 0, 1]])
 
@@ -22,9 +22,6 @@ def snow_height(x, y, detail=True):
     x, y = np.asarray(x, float), np.asarray(y, float); R = np.hypot(x, y)
     g = lambda s_, z_, o, k=0: grid(np.atleast_2d(x/s_), np.atleast_2d(y/s_), z_, o, k).reshape(np.shape(x))
     z = -.8-.33*y-.10*x
-    # the drift behind him that will catch his back; body coordinates
-    bx, by = BODY_TO_WORLD[0, 0]*x+BODY_TO_WORLD[1, 0]*y, BODY_TO_WORLD[0, 1]*x+BODY_TO_WORLD[1, 1]*y
-    s = np.clip((-.50-by)/.62, 0, 1); z = z+.45*s*s*(3-2*s)*np.exp(-((bx-.15)/1.5)**2)
     if detail:
         z = z+g(2.3, 1.7, 4)*.15*np.clip(R/2.5, 0, 1)+(g(1.0, 4.2, 4, 1)-.5)*.05*np.clip(R/2, .2, 1)+g(.30, 2.2, 5)*.030
         z = z+(grid(np.atleast_2d((x+.5*y)/.62), np.atleast_2d((y-.5*x)/.17), 6.1, 4, 1).reshape(np.shape(x))-.5)*.012+g(.075, 9.4, 4)*.0040       # crust and small ripples

@@ -47,8 +47,8 @@ def _chest_tree():
 
 
 def chest_front(q):
-    """Signed free distance from points in chest space to the breastplate: negative means inside it."""
-    tree, P, N = _chest_tree(); d, i = tree.query(q); return np.where(d < .09, ((q-P[i])*N[i]).sum(1), d)
+    """Signed free distance from points in chest space to the breastplate: negative means inside it. Capped at 12 cm."""
+    tree, P, N = _chest_tree(); d, i = tree.query(q, distance_upper_bound=.12); far = ~np.isfinite(d); i = np.where(far, 0, i); return np.where(far, .12, np.where(d < .09, ((q-P[i])*N[i]).sum(1), d))
 
 
 def plackart_top(ph):
@@ -256,7 +256,7 @@ def forearm(side):
     """Vambrace. Y runs from elbow to wrist, Z is the back of the arm: flared engraved collar, brass borders, a spearhead of brass down the back."""
     L = R.FOREARM; collar = lambda p, a: .030+.040*np.clip(1-np.abs(a)/.55, 0, 1)-p
     o = [limb(Y*L*.12, Y*L*.80, .049, .035, Z, 100, 70, .07, trim=lambda p, q, a: np.maximum.reduce([.0060-p, .0032-np.abs(collar(p, a)), .0065-q]), orn=lambda p, q, a: np.minimum(p-.0085, collar(p, a)-.0055)), gild(tube(np.array([[.0505*.92*np.sin(q), L*.12, .0505*np.cos(q)] for q in np.linspace(-np.pi, np.pi, 60)]), .0024, 8, False))]; a = np.linspace(-np.pi, np.pi, 60)
-    st = join([tube(np.stack([.0455*np.sin(a)*.92, 0*a+L*.60+k, .0455*np.cos(a)], 1), .0034, 8, False) for k in (-.005, 0, .005)])
+    st = join([tube(np.stack([.0465*np.sin(a)*.92, 0*a+L*.34+k, .0465*np.cos(a)], 1), .0026, 8, False) for k in (-.004, 0, .004)])
     return dict(limb=join(o), leather=st, cloth=tube(np.array([[0, -.01, 0], [0, L*.5, 0], [0, L, 0]]), [.043, .038, .028], 24))
 
 
