@@ -16,8 +16,8 @@
 
 ## Coordinates
 
-Metres. World: +Y is the final view, +X is right. Body: origin on the snow between his feet, +Y the way he faces, which is 38
-degrees left of the final view.
+Metres. World: +Y is the final view, +X is right. Body: origin on the snow between his feet, +Y the way he walks, which is 52
+degrees right of the final view.
 
 ## The body
 
@@ -33,9 +33,12 @@ so nothing can drift apart.
 - **Camera.** It has no animation of its own. It sits between the eyes of a head carried by pelvis, spine and neck. Eyes also roll
   in their sockets, so looking down does not need an impossible neck.
 - **Arms and legs** use two-bone IK. Bones never stretch and the wrist is limited to 48 degrees.
+- **Walking.** Feet are planted first, then the pelvis is carried from foot to foot, as low as the legs require. Planted feet do
+  not slide.
+- **On hands and knees** the knees stay where they sank in, and the arms decide how high the chest can be.
 - **Fingers** close joint by joint and stop where they would touch the breastplate or a shaft.
 - **Impacts** send damped shocks through pelvis, chest, head and arrows.
-- `tests/check_body.py` measures clipping of both arms against chest, shafts and legs, and checks bone lengths, neck bend and speed.
+- `tests/check_body.py` measures clipping of both arms against chest, shafts and legs, and checks sliding feet, bone lengths, neck bend and speed.
 
 ## Snow
 

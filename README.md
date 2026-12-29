@@ -2,7 +2,7 @@
 
 A short widescreen film made entirely with Blender and Python, seen through the eyes of a dying knight.
 
-He looks down and sees three arrows in his chest. His legs give way and he collapses into the snow. With the last of his
+He staggers through the snow with three arrows in his chest. His knees give way and he falls forward onto his hands. With the last of his
 strength he lifts his head, and all he sees is an impossibly beautiful winter landscape.
 
 - **First person, always.** The camera is his eyes. There are no outside views, no cutaways and no cuts.
@@ -17,7 +17,7 @@ strength he lifts his head, and all he sees is an impossibly beautiful winter la
 | Area | Status |
 |---|---|
 | Landscape, moving clouds, fog | Working |
-| Body, first-person view, collapse, snow contact | Working |
+| Body, first-person view, walk, fall, snow contact | Working |
 | Engraved armour, cords and cloth | Working |
 | Film look: grade, lens, grain, smoke, motion blur | Working, every effect [adjustable](documentation/film_look.md) |
 | Sound | Working, timed to the collapse |

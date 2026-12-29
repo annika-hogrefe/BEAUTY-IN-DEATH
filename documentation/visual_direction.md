@@ -30,7 +30,7 @@ peaceful landscape. The viewer should feel that **they** are the knight: a real 
 | Forest | Dark evergreen |
 | Sky and highest summits | Subtle peach, pink and gold |
 
-The knight falls in cold open shade, with warmth only on clouds and summits. As his breathing fades, the last sun reaches
+The knight walks and falls in cold open shade, with warmth only on clouds and summits. As his breathing fades, the last sun reaches
 the snow around him.
 
 ## Landscape (to be preserved)
@@ -53,7 +53,7 @@ Only what his own eyes can reach is modelled: chest, arms, gauntlets, waist, leg
 
 ## Format
 
-Widescreen 16:9, 1920 x 1080. An arrow stays in frame against the mountain until the end.
+Widescreen 16:9, 1920 x 1080. The last image is the landscape alone.
 
 ## Sound
 
