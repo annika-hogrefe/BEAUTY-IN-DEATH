@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Blender
+*.blend
+*.blend[0-9]*
+*.blend@
+blendcache_*/
+
+# Generated renders and caches (folders stay tracked through .gitkeep)
+build/
+output/cache/
+output/previews/*
+output/final/*
+!output/**/.gitkeep
+*.exr
+*.hdr
+*.npz
+*.wav
+
+# System
+.DS_Store
+Thumbs.db

@@ -1,0 +1,88 @@
+"""THREE ARROWS: builds the scene, renders it and assembles the film.
+
+    python src/main.py preview                   quick low-resolution film
+    python src/main.py final                     full quality
+    python src/main.py preview --stage frames    one stage only
+    python src/main.py preview --frames 24,150   selected frames, exported as PNG
+    python src/main.py preview --blend           save an editable .blend to blender/
+
+Stages run in order, each in its own process so memory is returned between them. Finished stages are reused from
+output/cache/<quality>; add --rebuild to run them again.
+"""
+import argparse, os, shutil, subprocess, sys
+
+from utils.helpers import CONFIG, FRAME_COUNT, ROOT, cache_path, project_path
+
+# stage -> the file that shows it is finished (None: decides for itself)
+STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'distance.exr', 'atmosphere': 'panorama.exr', 'sound': 'sound.wav', 'frames': None, 'hold': 'hold.exr', 'finish': None}
+
+
+def knight_scene(quality, hold=False):
+    """The complete first-person scene, animated and ready to render."""
+    import bpy
+    from animation.body import animate_body
+    from animation.camera import animate_camera
+    from character.knight import build_knight
+    from rendering.render_setup import configure_knight
+    from scene.lighting import light_knight
+    from scene.snow_bed import build_snow_bed
+    q = CONFIG['quality'][quality]
+    bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
+    rig = build_knight(); build_snow_bed(rig.rotation, q['subsurface_snow'])
+    animate_camera(scene); animate_body(rig); light_knight(scene, quality); configure_knight(scene, q, hold)
+    return scene
+
+
+def run_stage(stage, quality, frames=None):
+    q = CONFIG['quality'][quality]; folder = os.path.dirname(cache_path('frames/x', quality)); hold = cache_path('hold.exr', quality)
+    if stage == 'terrain':
+        from scene.terrain import build_terrain; build_terrain(quality)
+    elif stage == 'sky':
+        from scene.sky import build_sky; build_sky(quality)
+    elif stage == 'landscape':
+        from scene.environment import render_panorama; render_panorama(quality)
+    elif stage == 'atmosphere':
+        from scene.atmosphere import add_atmosphere; add_atmosphere(quality)
+    elif stage == 'sound':
+        from audio.soundscape import build_soundscape; build_soundscape(cache_path('sound.wav', quality))
+    elif stage == 'frames':
+        from animation.camera import HOLD_CUT
+        from rendering.render_setup import render_frames
+        last = HOLD_CUT+16 if q['separate_final_hold'] else FRAME_COUNT      # overlap for the invisible blend into the hold
+        render_frames(knight_scene(quality), frames or range(0, last, q['frame_step']), folder)
+    elif stage == 'hold':
+        from rendering.render_setup import render_hold
+        if q['separate_final_hold']: render_hold(knight_scene(quality, hold=True), hold)
+    elif stage == 'finish':
+        from rendering.finishing import finish
+        still = hold if q['separate_final_hold'] and os.path.exists(hold) else None
+        if frames:
+            finish(folder, None, q['output_size'], still, only=frames, png_dir=project_path('previews', f'stills_{quality}', ''))
+        else:
+            out = project_path('final' if quality == 'final' else 'previews', f'three_arrows_{quality}.mp4')
+            finish(folder, out, q['output_size'], still, cache_path('sound.wav', quality)); print('film:', out)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('quality', choices=list(CONFIG['quality'])); p.add_argument('--stage', choices=list(STAGES)); p.add_argument('--frames', help='comma-separated frame numbers')
+    p.add_argument('--rebuild', action='store_true', help='discard this quality\'s cached results first'); p.add_argument('--blend', action='store_true')
+    a = p.parse_args(); frames = [int(f) for f in a.frames.split(',')] if a.frames else None
+    if a.stage:
+        return run_stage(a.stage, a.quality, frames)
+    if a.rebuild:
+        shutil.rmtree(os.path.dirname(cache_path('x', a.quality)))
+    stages = ['terrain', 'sky', 'landscape', 'atmosphere'] if a.blend else list(STAGES)
+    for stage in stages:
+        done = STAGES[stage]
+        if (done and os.path.exists(cache_path(done, a.quality))) or (stage == 'hold' and (frames or not CONFIG['quality'][a.quality]['separate_final_hold'])): continue
+        print(f'== {stage}', flush=True)
+        subprocess.run([sys.executable, os.path.abspath(__file__), a.quality, '--stage', stage]+(['--frames', a.frames] if frames else []), check=True)
+    if a.blend:
+        import bpy
+        knight_scene(a.quality); bpy.data.worlds['Winter'].node_tree.nodes['Environment Texture'].image.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', f'three_arrows_{a.quality}.blend'), compress=True)
+
+
+if __name__ == '__main__':
+    main()
