@@ -3,6 +3,7 @@
 Times are seconds. Every channel drives the skeleton; nothing here moves the camera directly except where he turns his head."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
+from utils.helpers import CONFIG
 
 
 def channel(*keys):
@@ -28,6 +29,15 @@ GAZE = channel((-1, -38, -75, 1), (0, -38, -75.5, 1), (2.0, -39, -78.5, -.5), (3
                (7.0, 3, -45, -17), (7.25, 6, -33, -23), (SHOULDER, 7, -18, -31), (HEAD, 7, -13, -36), (7.9, 2, -20, -32), (8.4, -12, -31, -27), (9.6, -26, -38, -22), (11.0, -25.5, -37, -21), (12.0, -19, -27, -20.5), (12.7, -16, -23, -19.5),
                (13.9, -7, -11, -13.5), (15.0, -1.5, -1.5, -8), (15.8, -.3, 1.8, -5.8), (17.2, .2, 3.6, -3.8), (19, .1, 3.9, -3.0), (25, 0, 3.2, -2.6))
 
+_real = CONFIG['camera_realism']; _tau = np.linspace(0, .60, 31); _w, _z = 2*np.pi*2.3, .58          # a head on a neck: 2.3 Hz, moderately damped
+_h = np.exp(-_z*_w*_tau)*np.sin(_w*np.sqrt(1-_z*_z)*_tau); _h /= _h.sum()
+
+
+def gaze(t):
+    """Where the eyes point once the weight of the head is felt: it lags a little, then settles past the mark."""
+    q = GAZE(t); k = _real['head_inertia']; return q+(k['amount'] if k['enabled'] else 0)*(np.tensordot(_h, GAZE(t+.055-_tau), 1)-q)
+
+
 # ankles: x, y, height of the sole above the snow, toes up (degrees), toes out
 FOOT_R = channel((-1, .125, -.03, -.055, 0, 9), (4.7, .125, -.03, -.055, 0, 9), (4.92, .15, .01, .015, 4, 10), (5.15, .175, .045, -.05, 0, 12), (6.2, .175, .05, -.05, 0, 12), (6.5, .185, .17, -.045, 8, 14), (SEAT, .20, .33, -.03, 24, 18), (7.1, .215, .405, -.02, 40, 22), (7.6, .225, .425, -.03, 50, 26), (25, .225, .43, -.035, 52, 27))
 FOOT_L = channel((-1, -.120, .02, -.055, 0, 8), (6.25, -.120, .02, -.055, 0, 8), (6.55, -.130, .07, -.05, 2, 8), (SEAT, -.150, .15, -.05, 8, 10), (7.3, -.165, .20, -.05, 10, 12), (7.6, -.17, .215, -.05, 12, 14), (25, -.172, .22, -.052, 12, 15))
@@ -35,6 +45,8 @@ FOOT_L = channel((-1, -.120, .02, -.055, 0, 8), (6.25, -.120, .02, -.055, 0, 8),
 KNEE_OUT_R = channel((-1, .10), (5.2, .10), (5.9, -.05), (6.5, .20), (7.2, .45), (8, .60), (25, .62)); KNEE_OUT_L = channel((-1, .10), (5.2, .10), (5.9, -.10), (6.6, .12), (7.4, .30), (8.4, .42), (25, .44))
 
 # breaths: (start of inhale, inhale s, exhale s, depth). They shorten, are knocked out of him, falter, then grow faint and far apart.
+STEP = 5.15                                               # the one stumbling step
+
 BREATHS = [(-.5, .8, 1.2, 1.), (1.6, .75, 1.15, 1.05), (3.5, .6, .95, 1.1), (5.05, .45, .6, 1.), (6.12, .42, .30, 1.2), (6.95, .38, .32, 1.3), (8.35, .75, 1.0, 1.15), (10.1, .8, 1.25, 1.), (12.2, .85, 1.35, .85), (14.5, .9, 1.5, .62), (17.2, 1., 1.8, .40), (20.4, 1.1, 2.5, .24)]
 
 

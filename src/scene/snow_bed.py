@@ -6,16 +6,15 @@ from scipy.ndimage import gaussian_filter, map_coordinates, minimum_filter
 from animation import spray
 from animation.body import solve
 from character import rigging as R
-from scene.layout import GROUND_0, snow_height, to_world
-from scene.materials import blood_in_snow, near_snow
-from utils.geometry import gridmesh, join
+from scene.layout import snow_height, to_world
+from scene.materials import blood_in_snow, litter, near_snow
+from utils.geometry import gridmesh, join, tube
 from utils.helpers import FPS, FRAME_COUNT, new_object
 from utils.noise import grid
 
 CELL, HALF, CENTRE = .006, 2.1, np.array([.20, -.10])               # carving grid, metres, world
 STAGES = [0., 4.95, 5.2, 6.45, 6.62, 6.75, 6.9, 7.1, 7.3, 7.5, 7.62, 7.8, 8.3, 9.]     # snow shapes stored as shape keys
 
-PRINTS = [(.155, .37, .20), (-.105, .62, -.10), (.21, .93, .28), (-.03, 1.27, .05), (.30, 1.58, .22), (.08, 1.95, .02)]      # x, y, turned out (body coordinates)
 
 
 def _capsules(t):
@@ -49,8 +48,6 @@ def _carve(H, caps, x0, y0, cell):
 def _stages():
     """Snow displacement (carved minus original) at each stage, on the regular grid."""
     n = int(2*HALF/CELL); xs = CENTRE[0]-HALF+np.arange(n)*CELL; ys = CENTRE[1]-HALF+np.arange(n)*CELL; X, Y = np.meshgrid(xs, ys); base = snow_height(X, Y).astype(np.float64); H = base.copy(); out = []; t = 0.
-    for x, y, turn in PRINTS:
-        d = np.array([np.sin(turn), np.cos(turn), 0]); c = np.array([x, y, 0]); g = float(snow_height(*to_world(c)[:2, None], False)[0])-GROUND_0; _carve(H, np.array([(*to_world(c-d*.075+[o, 0, g-.012]), *to_world(c+d*(.120-abs(o))+[o*.8, 0, g-.028]), .034) for o in (-.018, .018)]), xs[0], ys[0], CELL)
     rough = grid(X/.055, Y/.055, 8.8, 5, 0); wide = grid(X/.22, Y/.22, 3.1, 4, 0); clod = grid(X/.028, Y/.028, 5.7, 4, 1)
     for stage in STAGES:
         while t <= stage+1e-6: _carve(H, _capsules(t), xs[0], ys[0], CELL); t += 1/FPS
@@ -77,11 +74,17 @@ def build_snow_bed(subsurface=True):
         for k, s in enumerate(blocks): s.value = (1-u) if k == i else (u if k == i+1 else 0.); s.keyframe_insert('value', frame=fr)
     # blood that has already fallen in front of him: each drop its own small soaked pit
     rng = np.random.default_rng(9); dr = []
-    for k in range(120):
-        y = rng.normal(.31, .085) if k < 70 else rng.uniform(.45, 1.7); c = to_world(np.array([rng.normal(.02+.09*max(y-.4, 0), .055), y, 0])); rad = rng.choice([.0022, .0035, .0055, .008, .012], p=[.38, .30, .18, .10, .04]); ph = rng.random()*6; a_ = np.linspace(0, 2*np.pi, 22, endpoint=False); q_ = np.linspace(0, 1, 5)[::-1]; rr = 1+.16*np.sin(2*a_+ph)+.12*np.sin(5*a_+2*ph)
+    for _ in range(70):
+        c = to_world(np.array([rng.normal(.02, .055), rng.normal(.31, .085), 0])); rad = rng.choice([.0022, .0035, .0055, .008, .012], p=[.38, .30, .18, .10, .04]); ph = rng.random()*6; a_ = np.linspace(0, 2*np.pi, 22, endpoint=False); q_ = np.linspace(0, 1, 5)[::-1]; rr = 1+.16*np.sin(2*a_+ph)+.12*np.sin(5*a_+2*ph)
         for m in range(3):
             o = rng.normal(0, 2.2, 2)*rad*(m > 0); r_ = rad*(1 if m == 0 else .28); x, y = c[0]+o[0]+np.outer(q_, np.cos(a_)*rr)*r_, c[1]+o[1]+np.outer(q_, np.sin(a_)*rr)*r_; dr.append(gridmesh(np.stack([x, y, snow_height(x, y)+at(D[0], x, y)+.0009+.0010*(1-q_[:, None]**2)], -1), True))
     new_object('BloodDrops', join(dr), blood_in_snow())
+    # wind-blown needles, bark and grit: what a real snowfield near a forest is littered with
+    rng = np.random.default_rng(31); lit = []
+    for _ in range(420):
+        an, d = rng.uniform(0, 6.28), 3.2*rng.random()**.7; x, y = np.array([.3+d*np.cos(an), .5+d*np.sin(an)]); L = rng.choice([.004, .012, .022], p=[.45, .40, .15])*rng.uniform(.6, 1.4); yaw = rng.uniform(0, 6.28); q = np.linspace(-.5, .5, 5); px, py = x+q*L*np.cos(yaw), y+q*L*np.sin(yaw)+q*q*L*.3
+        lit.append(tube(np.stack([px, py, snow_height(px, py)+at(D[0], px, py)+.0008], 1), rng.uniform(.0005, .0011), 5))
+    new_object('Litter', join(lit), litter())
     # clumps: one mesh, its vertices moved every frame
     rng = np.random.default_rng(3); e_ = np.linspace(.05, 3.09, 8); b_ = np.linspace(0, 2*np.pi, 11, endpoint=False); shapes = []
     for rad in spray.CLUMP_RADIUS:

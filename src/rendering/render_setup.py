@@ -31,7 +31,7 @@ def configure_knight(scene, q, hold=False):
     cy.max_bounces = 5; cy.diffuse_bounces = 2; cy.glossy_bounces = 3; cy.transparent_max_bounces = 8; cy.sample_clamp_indirect = 4; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.caustics_refractive = False
     scene.render.resolution_x, scene.render.resolution_y = q['hold_size' if hold else 'render_size']
     scene.render.film_transparent = True       # the far view is composited in finishing.py, where its mist and clouds move
-    scene.render.use_persistent_data = True; scene.render.use_motion_blur = False      # motion blur is added in finishing.py
+    scene.render.use_persistent_data = True; mb = CONFIG['camera_realism']['motion_blur']; scene.render.use_motion_blur = mb['enabled']; scene.render.motion_blur_shutter = mb['shutter']      # the far view gets the same shutter in finishing.py
     if hold:
         scene.camera.data.lens = 18/np.tan(np.radians(HOLD_VFOV/2)); scene.camera.data.dof.use_dof = False
 

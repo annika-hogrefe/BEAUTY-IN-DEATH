@@ -38,7 +38,7 @@ def light_knight(scene, quality):
     w = bpy.data.worlds.new('Winter'); scene.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); tc, mp, et, bg, wo = [nt.nodes.new('ShaderNode'+k) for k in ('TexCoord', 'Mapping', 'TexEnvironment', 'Background', 'OutputWorld')]; mp.inputs['Rotation'].default_value[2] = -np.pi/2; cool = nt.nodes.new('ShaderNodeMixRGB'); et.image = img; et.interpolation = 'Cubic'
     for a, b in ((tc.outputs['Generated'], mp.inputs[0]), (mp.outputs[0], et.inputs[0]), (et.outputs[0], cool.inputs[1]), (bg.outputs[0], wo.inputs[0])): nt.links.new(a, b)
     # the open shade he lies in is lit by blue sky: cool the light, never the visible picture
-    cool.blend_type = 'MULTIPLY'; cool.inputs[2].default_value = (.97, .98, 1.02, 1); lp_ = nt.nodes.new('ShaderNodeLightPath'); iv = nt.nodes.new('ShaderNodeMath'); iv.operation = 'SUBTRACT'; iv.inputs[0].default_value = 1; nt.links.new(lp_.outputs['Is Camera Ray'], iv.inputs[1]); nt.links.new(iv.outputs[0], cool.inputs[0]); nt.links.new(cool.outputs[0], bg.inputs[0])
+    cool.blend_type = 'MULTIPLY'; cool.inputs[2].default_value = (.80, .815, .84, 1); lp_ = nt.nodes.new('ShaderNodeLightPath'); iv = nt.nodes.new('ShaderNodeMath'); iv.operation = 'SUBTRACT'; iv.inputs[0].default_value = 1; nt.links.new(lp_.outputs['Is Camera Ray'], iv.inputs[1]); nt.links.new(iv.outputs[0], cool.inputs[0]); nt.links.new(cool.outputs[0], bg.inputs[0])
     w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 1024
     return img
 
@@ -47,3 +47,8 @@ def last_light(scene):
     """The cloud shadow slides off his slope: low sun reaches the snow around him as his breathing fades."""
     sl = bpy.data.lights.new('LastLight', 'SUN'); sl.color = (1, .56, .34); sl.angle = .03; so = bpy.data.objects.new('LastLight', sl); scene.collection.objects.link(so); so.rotation_euler = Vector(SUN).to_track_quat('Z', 'Y').to_euler()
     for t, e in ((0, 0.), (LIGHT_ARRIVES[0], 0.), (sum(LIGHT_ARRIVES)/2, 1.3), (LIGHT_ARRIVES[1], 3.4)): sl.energy = e; sl.keyframe_insert('energy', frame=round(t*FPS))
+
+
+def veiled_sun(scene):
+    """The low sun behind thin cloud: weak and soft, but it comes from one side, so plates and snow gain form and soft shadows."""
+    sl = bpy.data.lights.new('VeiledSun', 'SUN'); sl.color = (1, .90, .78); sl.angle = .30; sl.energy = 1.15; so = bpy.data.objects.new('VeiledSun', sl); scene.collection.objects.link(so); so.rotation_euler = Vector((SUN[0], SUN[1], SUN[2]+.14)).to_track_quat('Z', 'Y').to_euler()

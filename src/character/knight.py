@@ -38,6 +38,8 @@ def build_knight():
     plate, bl, wd = G.breastplate(); new_object('Breastplate', plate, M['steel'], joint('chest'), attrs=dict(blood=bl, wound=wd))
     s = np.linspace(-1, 1, 120)*np.radians(104); x, n = G.chest(np.full(120, .002), s); lift = .035*np.abs(np.sin(s))**2*.96; roll = tube(G.body(.002-lift, x, n+.001), .0046, 12)
     dress('chest', dict(limb=G.join([G.plackart_rivets(), G.gild(roll), G.gorget()]), cloth=G.torso_soft(), mail=G.collar()))
+    # his unseen head: it only shades the breastplate and shows as a dark shape in the steel
+    shade = new_object('HeadShade', G.gridmesh(np.array([[[.088*np.sin(q)*np.cos(b), .012+.105*np.sin(q)*np.sin(b), .085+.125*np.cos(q)] for b in np.linspace(0, 2*np.pi, 32, endpoint=False)] for q in np.linspace(.02, 3.12, 20)]), True), M['cloth'], joint('head')); shade.visible_camera = False
     # waist
     for i in range(4): dress(f'fauld{i}', dict(limb=G.fauld(i)))
     dress('pelvis', dict(mail=G.mail_skirt(), cloth=G.pelvis_cloth(), limb=G.clasp(), scale=G.join([G.hip_scales(1), G.hip_scales(-1)])))

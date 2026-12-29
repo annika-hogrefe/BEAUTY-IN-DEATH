@@ -81,7 +81,11 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     img = N('TexImage', {'Vector': N('CombineXYZ', {0: N.math('DIVIDE', at('ou'), TILE), 1: N.math('DIVIDE', at('ov'), TILE)}).outputs[0]}, interpolation='Cubic'); img.image = bpy.data.images.load(scrollwork(os.path.join(project_path('cache', 'ornament.png'))), check_existing=True); img.image.colorspace_settings.name = 'Non-Color'
     rel = img.outputs[0]; ground = N.math('MULTIPLY', panel, N.step(rel, .52, .22)); high = N.math('MULTIPLY', panel, N.step(rel, .55, .85))
     gold = N.mix(N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .6)), .60, .95), (.50, .36, .17, 1), (.135, .085, .045, 1)); gold = N.mix(N.math('MULTIPLY', scr, .6), gold, (.86, .70, .38, 1))
+    # handling: greasy smears, dried mud and meltwater break up the clean plate
+    smear = N.noise(N.map(P, (30, 30, 7), (.4, .2, .9)), 1., 5, .62); film = N.step(N.noise(P, 5.5, 6, .68), .44, .66)
+    col = N.mix(N.math('MULTIPLY', film, .34), col, (.085, .076, .066, 1)); gold = N.mix(N.math('MULTIPLY', film, .45), gold, (.115, .082, .050, 1))
     col = N.mix(brass, col, gold); col = N.mix(N.math('MULTIPLY', high, .28), col, N.mix(brass, (.62, .64, .68, 1), (.84, .66, .34, 1))); col = N.mix(N.math('MULTIPLY', ground, .70), col, (.034, .030, .028, 1))
+    ro = N.math('ADD', ro, N.math('ADD', N.math('MULTIPLY', film, .16), N.math('MULTIPLY', N.math('SUBTRACT', smear, .5), .34)))
     ro = N.math('ADD', ro, N.math('SUBTRACT', N.math('MULTIPLY', ground, .30), N.math('MULTIPLY', high, .10)))
     lift = N.math('ADD', N.math('MULTIPLY', brass, .0010), N.math('MULTIPLY', N.math('MULTIPLY', panel, rel), .0018)); bmp = N('Bump', {'Strength': 1., 'Distance': 1., 'Height': lift, 'Normal': bmp}).outputs[0]
     b = N('BsdfPrincipled', {'Base Color': col, 'Metallic': met, 'Roughness': ro, 'Normal': bmp}); sh = frost(N, b.outputs[0], P, lo, amt)
@@ -133,6 +137,10 @@ def near_snow(subsurface=True):
 def mail_steel():
     """Rust-browned rings."""
     m, N = new_material('MailSteel'); P = N('TexCoord').outputs['Object']; r = N.step(N.noise(P, 50, 6, .7), .38, .62); N.out(N('BsdfPrincipled', {'Base Color': N.mix(r, (.20, .165, .145, 1), (.105, .052, .032, 1)), 'Metallic': N.math('SUBTRACT', 1., N.math('MULTIPLY', r, .55)), 'Roughness': .46}).outputs[0], ((.12, .09, .075), .7, .5)); return m
+
+
+def litter():
+    m, N = new_material('Litter'); N.out(N('BsdfPrincipled', {'Base Color': (.045, .030, .018, 1), 'Roughness': .8}).outputs[0]); return m
 
 
 def sinew():

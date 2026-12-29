@@ -27,6 +27,7 @@ def snow_height(x, y, detail=True):
     s = np.clip((-.50-by)/.62, 0, 1); z = z+.45*s*s*(3-2*s)*np.exp(-((bx-.15)/1.5)**2)
     if detail:
         z = z+g(2.3, 1.7, 4)*.15*np.clip(R/2.5, 0, 1)+(g(1.0, 4.2, 4, 1)-.5)*.05*np.clip(R/2, .2, 1)+g(.30, 2.2, 5)*.030
+        z = z+(grid(np.atleast_2d((x+.5*y)/.62), np.atleast_2d((y-.5*x)/.17), 6.1, 4, 1).reshape(np.shape(x))-.5)*.012+g(.075, 9.4, 4)*.0040       # crust and small ripples
         # wind-carved ridges give the middle distance a surface
         z = z+(grid(np.atleast_2d((x+.35*y)/5.), np.atleast_2d((y-.35*x)/1.7), 3.9, 4, 1).reshape(np.shape(x))-.5)*.30*np.clip((R-1.6)/6, 0, 1)
     return z

@@ -23,14 +23,14 @@ def knight_scene(quality, hold=False):
     from animation.camera import animate_camera
     from character.knight import animate_knight, build_knight, hang_cords
     from rendering.render_setup import configure_knight
-    from scene.lighting import last_light, light_knight
+    from scene.lighting import last_light, light_knight, veiled_sun
     from scene.snow_bed import build_snow_bed
     q = CONFIG['quality'][quality]
     bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
     knight = build_knight(); snow = build_snow_bed(q['subsurface_snow']); drape = hang_cords(knight)
 
     def update(t): snow(t); drape(t)
-    animate_camera(scene); animate_knight(knight); light_knight(scene, quality); last_light(scene); configure_knight(scene, q, hold)
+    animate_camera(scene); animate_knight(knight); light_knight(scene, quality); last_light(scene); veiled_sun(scene); configure_knight(scene, q, hold)
     return scene, update
 
 
@@ -81,7 +81,8 @@ def main():
         subprocess.run([sys.executable, os.path.abspath(__file__), a.quality, '--stage', stage]+(['--frames', a.frames] if frames else []), check=True)
     if a.blend:
         import bpy
-        knight_scene(a.quality); bpy.data.worlds['Winter'].node_tree.nodes['Environment Texture'].image.pack()
+        from rendering import film_look
+        scene, _ = knight_scene(a.quality); scene.render.film_transparent = False; film_look.apply(scene, CONFIG['film_look']); bpy.data.worlds['Winter'].node_tree.nodes['Environment Texture'].image.pack()
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', f'three_arrows_{a.quality}.blend'), compress=True)
 
 

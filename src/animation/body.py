@@ -7,7 +7,9 @@ from character import rigging as R
 from character.armour import chest_at, chest_front
 from character.arrows import WOUNDS
 from scene.layout import BODY_YAW, body_ground
-from utils.helpers import wander
+from utils.helpers import CONFIG, wander
+
+_MICRO = CONFIG['camera_realism']['micro_movement']['amount']*CONFIG['camera_realism']['micro_movement']['enabled']
 
 
 # ------------------------------------------------------------------------------------------- hands: key poses
@@ -71,8 +73,9 @@ def solve(t):
     Rc = R.lean(fw, ri, tu); T = W+Rc@(R.NOTCH+np.array([0, .006*b, .008*b])); J['chest'] = (T, Rc)
     for i, k in enumerate((.88, .62, .38, .16)): J[f'fauld{i}'] = (W, R.slerp(Rp, Rc, k))
     # head: he aims his eyes, but weight, pain and impact have a say
-    yaw, pit, rol = C.GAZE(t); k = f*float(np.interp(t, [8, 9], [1, .8]))
+    yaw, pit, rol = C.gaze(t); k = f*float(np.interp(t, [8, 9], [1, .8]))
     yaw += k*(1.1*wander(t, 121, .55)+.20*wander(t, 122, 2.1)); pit += k*(.95*wander(t, 123, .6)+.22*wander(t, 124, 2.3))+.9*b+C.ring(t, 5.72, -2.2, 2.4, 6)+C.ring(t, C.SEAT, -8.5, 2.3, 6.5)+C.ring(t, C.HEAD, 5., 2.8, 7)
+    m = _MICRO*float(np.interp(t, [0, 8, 16, 22, 24], [1, 1, .55, .15, .1])); yaw += m*(.10*wander(t, 131, 3.7)+.05*wander(t, 132, 7.)); pit += m*(.12*wander(t, 133, 3.3)+.05*wander(t, 134, 7.5))+C.ring(t, C.STEP, -1.5, 3.1, 7); rol += m*.09*wander(t, 135, 2.9)+C.ring(t, C.STEP, .9, 2.6, 6)
     rol += k*(1.1*wander(t, 125, .5)+.15*wander(t, 126, 1.8))+C.ring(t, C.SEAT, -3, 1.9, 6)+C.ring(t, C.HEAD, -4.5, 2.3, 6)
     # eyes roll down in their sockets, so the skull tips only part of the way
     look = lambda p_: R.rz(-(yaw-BODY_YAW))@R.rx(p_)@R.ry(-rol)
