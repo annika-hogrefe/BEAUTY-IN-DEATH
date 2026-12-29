@@ -4,7 +4,7 @@
 
 | Time | Beat | What he sees |
 |---|---|---|
-| 0-4.7 s | **The arrows** | Upright, looking down. Three shafts in his chest, a trembling hand closed around one, footprints and blood in the snow. |
+| 0-4.7 s | **The arrows** | Upright, looking down. Three shafts in his chest, a trembling hand closed around one, a little blood in untouched snow (he came from behind). |
 | 4.7-5.3 s | **Losing balance** | The hand lets go. One stumbling step. |
 | 5.3-6.3 s | **The knees give way** | His legs fold into view, shaking. The left hand grips his thigh. |
 | 6.3-6.9 s | **The fall** | He drops backwards to his right. He lands sitting at 6.78 s; the reaching hand strikes the snow at 6.86 s. |

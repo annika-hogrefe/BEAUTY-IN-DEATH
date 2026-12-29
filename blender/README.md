@@ -6,8 +6,8 @@ To inspect the scene in Blender 5.3:
 
     python src/main.py preview --blend
 
-This saves `three_arrows_preview.blend` here, with the armour, controls, camera, animation and packed environment image. Flying snow, cords and cloth appear in their starting state.
-It takes roughly 100 MB or more and is ignored by Git.
+This saves `three_arrows_preview.blend` here, with the Film Look compositor, the armour, controls, camera, animation and packed environment image. Flying snow, cords and cloth appear in their starting state.
+It takes roughly 260 MB and is ignored by Git.
 
 The Python code is the source of truth. Changes made by hand in a `.blend` are lost at the next export, so carry anything
 worth keeping back into `src/`.

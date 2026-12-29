@@ -19,6 +19,7 @@ strength he lifts his head, and all he sees is an impossibly beautiful winter la
 | Landscape, moving clouds, fog | Working |
 | Body, first-person view, collapse, snow contact | Working |
 | Engraved armour, cords and cloth | Working |
+| Film look: grade, lens, grain, smoke, motion blur | Working, every effect [adjustable](documentation/film_look.md) |
 | Sound | Working, timed to the collapse |
 | Low-resolution preview | In review |
 | Final render | Waits for approval of the preview |

@@ -49,7 +49,7 @@ Only what his own eyes can reach is modelled: chest, arms, gauntlets, waist, leg
 - **Crimson braided cord** from collar to thigh. Its partner on the other side was severed by an arrow.
 - Inspired by a reference supplied by the director. The ornament and shapes here are original.
 - **Three arrows**, always recognisable, with wooden shafts and worn goose feathers. Never enlarged for the camera.
-- Blood is restrained: around the wounds, in the engraving, and along his footprints.
+- Blood is restrained: around the wounds, in the engraving, and in the snow at his feet.
 
 ## Format
 
