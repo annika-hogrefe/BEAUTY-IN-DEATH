@@ -21,8 +21,8 @@ a hand that cannot hold him, and comes to rest on his back in a flurry of snow. 
 | Engraved armour, cords and cloth | Working |
 | Film look: grade, lens, grain, smoke, motion blur | Working, every effect [adjustable](documentation/film_look.md) |
 | Sound | Working, timed to the collapse |
-| Low-resolution preview | In review |
-| Final render | Waits for approval of the preview |
+| Low-resolution preview | Approved |
+| Final render | Finished: 1920 x 1080, 18.8 s. Not stored here because of its size |
 
 The sequence is described in the [animation timeline](documentation/animation_timeline.md).
 
