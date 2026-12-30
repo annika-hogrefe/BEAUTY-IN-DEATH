@@ -24,4 +24,4 @@ def carried(t): return np.interp(t, _T, _S)          # metres the air has moved 
 
 def haze(t):
     """How much the air itself hides, 1 = the ordinary clear-ish winter evening. It thins out slowly after the flurry."""
-    return float(np.interp(t, [0, 3, 4.6, HIP, HEAD+.3, 8.6, 10.2, 12.5, 15.5, DURATION], [1.2, 1.2, 1.35, 1.8, 2.0, 1.9, 1.45, 1.0, .78, .68])) if _k else 1.15
+    return float(np.interp(t, [0, 3, 4.6, HIP, HEAD+.3, 8.6, 10.2, 12.5, 15.5, DURATION], [1.0, 1.0, 1.25, 1.8, 2.0, 1.85, 1.30, .78, .52, .44])) if _k else 1.15

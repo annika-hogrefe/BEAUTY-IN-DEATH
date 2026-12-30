@@ -34,11 +34,13 @@ class FarView:
     def air(self, az, el, km, t, w, h):
         """Haze between him and the mountains, denser low down and in drifting banks between the ridges. Returns how much of the land and of
         the sky it hides, and its colour: cold, with some of the evening light from the horizon behind it."""
-        k = amount('aerial_haze')*weather.haze(t); q = 8; small = lambda a: cv2.resize(a.astype(np.float32), (w//q, h//q), interpolation=cv2.INTER_AREA); A, E, D = small(az), small(el), small(km); u = weather.carried(t)*.010+t*.004
-        climb = np.clip(D*np.tan(np.clip(E, -1.2, 1.2)), -.6, 4); s = climb/.55; lay = np.where(np.abs(s) < 1e-3, 1, (1-np.exp(-s))/np.where(np.abs(s) < 1e-3, 1, s)).clip(0, 2.6)          # mean density on the way up to that height
-        bank = np.clip(.70+2.6*grid(A*2.6-u*2.2+np.floor(D*.8)*3.7, E*13+u, t*.030, 4, 0), .12, 2.2); wisp = np.clip(.9+1.2*grid(A*8-u*6, E*34, t*.07, 4, 0), .3, 1.7)
-        up = lambda a: cv2.resize(a.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); dens = np.maximum(up(.27*lay*bank*wisp), 0)
-        hide = 1-np.exp(-k*dens*np.minimum(km, 7)-.55*(k > 1.3)*(k-1.3)*np.minimum(km*3, 1)); sky = np.clip(k*.42*np.exp(-np.maximum(el, 0)/.105)*np.maximum(up(bank), 0)+.30*max(0, k-1.3), 0, .93)
+        k = amount('aerial_haze')*weather.haze(t); q = 8; small = lambda a: cv2.resize(a.astype(np.float32), (w//q, h//q), interpolation=cv2.INTER_AREA); up = lambda a: cv2.resize(a.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); A, E = small(az), small(el); u = weather.carried(t)*.010+t*.004
+        climb = np.clip(km*np.tan(np.clip(el, -1.2, 1.2)), -.6, 4); s = climb/.55; lay = np.where(np.abs(s) < 1e-3, 1, (1-np.exp(-s))/np.where(np.abs(s) < 1e-3, 1, s)).clip(0, 2.6)          # mean density on the way up to that height
+        # every stretch of distance has its own banks; they melt into each other, so no edge shows on the valley floor, only at real ridges
+        deep = np.clip(km*.55, 0, 3.999); bank = 0
+        for i in range(5): each = up(np.clip(.70+2.6*grid(A*2.6-u*2.2+i*3.7, E*13+u, t*.030, 4, 0), .12, 2.2)); g = np.clip(1-np.abs(deep-i), 0, 1); bank = bank+each*g*g*(3-2*g)
+        wisp = up(np.clip(.9+1.2*grid(A*8-u*6, E*34, t*.07, 4, 0), .3, 1.7)); dens = np.maximum(.27*lay*bank*wisp, 0)
+        hide = 1-np.exp(-k*dens*np.minimum(km, 7)-.55*(k > 1.3)*(k-1.3)*np.minimum(km*3, 1)); sky = np.clip(k*.42*np.exp(-np.maximum(el, 0)/.105)*np.maximum(bank, 0)+.30*max(0, k-1.3), 0, .93)
         W_ = self.horizon.shape[1]; glow = cv2.remap(self.horizon, (((az-.0011*t)/(2*np.pi)+.5)*W_-.5).astype(np.float32), np.zeros_like(az, np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         return hide.clip(0, .97)[..., None].astype(np.float32), sky[..., None].astype(np.float32), (.55*np.array([.40, .455, .545], np.float32)+.45*glow).astype(np.float32)
 
