@@ -30,7 +30,7 @@ The sequence is described in the [animation timeline](documentation/animation_ti
 
 ![The knight as a 3D model. He has no head, because he can never see it himself.](documentation/fact_sheet/breastplate.jpg)
 
-- [Fact sheet](documentation/fact_sheet/fact_sheet.pdf): numbers, story, pictures and curious details, 3 pages
+- [Fact sheet](documentation/fact_sheet/fact_sheet.pdf): numbers, pictures and interesting details, 3 pages
 - [Making-of](documentation/fact_sheet/making_of.mp4): 38 seconds, rebuilt from the project files
 
 ## How it works
