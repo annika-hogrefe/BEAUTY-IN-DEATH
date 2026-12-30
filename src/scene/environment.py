@@ -111,15 +111,14 @@ def panorama_camera(scene):
     c.panorama_type = 'EQUIRECTANGULAR'; c.longitude_min, c.longitude_max = np.radians(PLATE_YAW); c.latitude_min, c.latitude_max = np.radians(PLATE_EL)
 
 
-def render_panorama(quality):
-    """Render the landscape's colour, then its distance in km for the atmosphere stage."""
+def render_panorama(quality, distances=False):
+    """Render the landscape's colour, or its distance in km for the atmosphere stage. One per process: together they need too much memory."""
     bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
     build_landscape(scene, quality); sun = light_landscape(scene, quality); panorama_camera(scene)
     render_setup.configure_panorama(scene, CONFIG['quality'][quality]); scene.render.film_transparent = True      # the sky is composited later, so clouds can drift
-    colour, distance = cache_path('landscape.exr', quality), cache_path('distance.exr', quality)
-    if not os.path.exists(colour):
-        render_setup.render_to(scene, colour)
+    if not distances:
+        render_setup.render_to(scene, cache_path('landscape.exr', quality)); return
     m, N = new_material('Distance'); d = N('VectorMath', {0: N('NewGeometry').outputs['Position'], 1: (0, 0, EYE_Z)}, operation='DISTANCE').outputs['Value']
     N('OutputMaterial', {0: N('Emission', {0: (1, 1, 1, 1), 1: N('Math', {0: d, 1: 1000.}, operation='DIVIDE').outputs[0]}).outputs[0]})
     cy = scene.cycles; scene.view_layers[0].material_override = m; scene.render.film_transparent = True; cy.samples = 12; cy.use_denoising = False; cy.use_adaptive_sampling = False; cy.max_bounces = 0; sun.hide_render = True
-    render_setup.render_to(scene, distance)
+    render_setup.render_to(scene, cache_path('distance.exr', quality))

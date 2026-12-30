@@ -14,7 +14,7 @@ import argparse, os, shutil, subprocess, sys
 from utils.helpers import CONFIG, FIRST_FRAME, FRAME_COUNT, ROOT, cache_path, project_path
 
 # stage -> the file that shows it is finished (None: decides for itself)
-STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'distance.exr', 'atmosphere': 'panorama.exr', 'sound': 'sound.wav', 'frames': None, 'hold': 'hold.exr', 'finish': None}
+STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'landscape.exr', 'distance': 'distance.exr', 'atmosphere': 'panorama.exr', 'sound': 'sound.wav', 'frames': None, 'hold': 'hold.exr', 'finish': None}
 
 
 def knight_scene(quality, hold=False):
@@ -40,8 +40,8 @@ def run_stage(stage, quality, frames=None):
         from scene.terrain import build_terrain; build_terrain(quality)
     elif stage == 'sky':
         from scene.sky import build_sky; build_sky(quality)
-    elif stage == 'landscape':
-        from scene.environment import render_panorama; render_panorama(quality)
+    elif stage in ('landscape', 'distance'):
+        from scene.environment import render_panorama; render_panorama(quality, stage == 'distance')
     elif stage == 'atmosphere':
         from scene.atmosphere import add_atmosphere; add_atmosphere(quality)
     elif stage == 'sound':
@@ -73,7 +73,7 @@ def main():
         return run_stage(a.stage, a.quality, frames)
     if a.rebuild:
         shutil.rmtree(os.path.dirname(cache_path('x', a.quality)))
-    stages = ['terrain', 'sky', 'landscape', 'atmosphere'] if a.blend else list(STAGES)
+    stages = ['terrain', 'sky', 'landscape', 'distance', 'atmosphere'] if a.blend else list(STAGES)
     for stage in stages:
         done = STAGES[stage]
         if (done and os.path.exists(cache_path(done, a.quality))) or (stage == 'hold' and (frames or not CONFIG['quality'][a.quality]['separate_final_hold'])): continue
