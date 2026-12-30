@@ -8,7 +8,7 @@ from rendering import render_setup
 from scene.layout import EYE_Z, PLATE_EL, PLATE_YAW
 from scene.lighting import light_landscape
 from scene.materials import forest_material, ice_material, terrain_material
-from scene.pines import conifer
+from scene.pines import conifer, conifer_close
 from utils.helpers import CONFIG, cache_path, new_material
 from utils.noise import grid
 
@@ -75,6 +75,8 @@ def build_landscape(scene, quality):
         s = rng.choice([-1, 1]); a = s*rng.uniform(9, 40); fr.append((a, rng.uniform(170, 460)*(1+4/abs(a)), rng.uniform(9, 24)))
     for _ in range(170):       # further out to both sides
         s = rng.choice([-1, 1]); fr.append((s*rng.uniform(40, 100), rng.uniform(75, 420), rng.uniform(12, 25)))
+    # tall pines close by on both sides: lying on his back, he sees them tower into the sky
+    fr += [(-40.5, 27, 23), (-46.5, 23, 21), (-35.5, 37, 25), (-52, 29, 24), (41.5, 31, 24), (47.5, 25, 21), (36.8, 44, 24), (53, 33, 25)]
     fr = np.array(fr); fx, fy = np.sin(np.radians(fr[:, 0]))*fr[:, 1], np.cos(np.radians(fr[:, 0]))*fr[:, 1]; fh = samp(H, fx, fy)
     hero = np.r_[np.ones(len(fx), bool), np.hypot(xs, ys) < 900]
     size = np.r_[fr[:, 2], rng.uniform(9, 24, len(xs))*np.clip(1.15-hs/1600, .5, 1.1)]
@@ -97,7 +99,7 @@ def build_landscape(scene, quality):
         cs = N('ShaderNodeCombineXYZ'); L(mu.outputs[0], cs.inputs[0]); L(mu.outputs[0], cs.inputs[1]); L(attr('sz'), cs.inputs[2])
         L(gi.outputs[0], mp.inputs[0]); L(mp.outputs[0], ip.inputs['Points']); L(ci.outputs[0], ip.inputs['Instance']); L(cx.outputs[0], ip.inputs['Rotation']); L(cs.outputs[0], ip.inputs['Scale']); L(ip.outputs[0], go.inputs[0])
         o.modifiers.new('f', 'NODES').node_group = nt
-    forest('PineHero', hero, [conifer(s, 58, 10, 13, sl) for s, sl in ((1, .15), (2, .18), (3, .135), (4, .165))])
+    forest('PineHero', hero, [conifer_close(s, sl) for s, sl in ((21, .150), (22, .135), (23, .165), (24, .142))])
     forest('PineFar', ~hero, [conifer(s, 20, 6, 4, sl, .62) for s, sl in ((11, .15), (12, .18), (13, .13), (14, .16))])
 
 

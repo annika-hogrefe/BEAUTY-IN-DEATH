@@ -2,8 +2,8 @@
 
 A short widescreen film made entirely with Blender and Python, seen through the eyes of a dying knight.
 
-He staggers through the snow with three arrows in his chest. His knees give way and he falls forward onto his hands. With the last of his
-strength he lifts his head, and all he sees is an impossibly beautiful winter landscape.
+He staggers through the snow with three arrows in his chest. His knees give way, he topples and comes to rest
+on his back. All he sees now is an impossibly beautiful winter landscape.
 
 - **First person, always.** The camera is his eyes. There are no outside views, no cutaways and no cuts.
 - **The setting.** Alpine peaks, a frozen lake, snow-laden pines and drifting mist, with warm light breaking through cloud.

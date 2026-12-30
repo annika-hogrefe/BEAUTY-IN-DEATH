@@ -1,11 +1,11 @@
 {
   "project_name": "THREE ARROWS",
-  "duration_seconds": 24,
+  "duration_seconds": 19,
   "fps": 24,
   "output": { "width": 1920, "height": 1080, "aspect_ratio": "16:9", "orientation": "landscape", "format": "mp4" },
   "render_engine": "CYCLES",
   "device": "CPU",
-  "camera": { "vertical_fov_degrees": 66.0 },
+  "camera": { "vertical_fov_degrees": 60.0 },
   "scene": {
     "eye_altitude_m": 450.0,
     "sun_azimuth_degrees": 92,

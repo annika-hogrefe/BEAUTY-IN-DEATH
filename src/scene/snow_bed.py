@@ -12,14 +12,14 @@ from utils.geometry import gridmesh, join, tube
 from utils.helpers import FPS, FRAME_COUNT, new_object
 from utils.noise import grid
 
-CELL, HALF, CENTRE = .006, 2.2, to_world(np.array([0, -.45, 0]))[:2]          # carving grid, metres, world
-STAGES = sorted([0.]+[q for _, a, b, *_ in C.STEPS for q in (a+.12, b-.14, b+.02)]+[C.KNEES-.5, C.KNEES-.12, C.KNEES+.02, C.KNEES+.3, 7.58, 7.67, 7.75, 7.82, 7.89, 7.96, 8.03, 8.10, 8.18, 8.5, 12., 12.7, 13.2, 13.65, 14.5])     # snow shapes stored as shape keys
+CELL, HALF, CENTRE = .006, 2.2, to_world(np.array([.15, -.25, 0]))[:2]          # carving grid, metres, world
+STAGES = sorted([0.]+[q for _, a, b, *_ in C.STEPS for q in (a+.12, b-.14, b+.02)]+[C.KNEES-.5, C.KNEES-.12, C.KNEES+.02, C.KNEES+.3, 4.95, 5.15, 5.30, 5.42, 5.48, 5.54, 5.60, 5.68, 5.76, 5.84, 5.92, 6.02, 6.12, 6.22, 6.34, 6.46, 6.54, 6.64, 6.85, 7.4])     # snow shapes stored as shape keys
 
-# where and when blood falls: from the wounds as he walks, then steadily below him once he hangs over the snow
+# where and when blood falls: from the wounds as he walks and kneels
 def _drops():
     rng = np.random.default_rng(9); o = []
-    for t in np.r_[np.sort(rng.uniform(-.3, 6.2, 34)), np.sort(rng.uniform(6.6, 7.5, 6)), np.sort(rng.uniform(8.2, 9.7, 26)), np.sort(rng.uniform(9.7, 13.5, 16)), 15.1, 16.9, 19.0]:
-        J = solve(round(max(float(t), -1.), 3)); p = J['chest'][0]+J['chest'][1]@np.array([rng.normal(0, .055), .17 if t < 7 else .20+.12*rng.random(), -.17+rng.normal(0, .04)]); o.append((t+.42 if t < 7 else t+.2, p[0]+rng.normal(0, .015), p[1]+rng.normal(.03, .03)))
+    for t in np.r_[np.sort(rng.uniform(-.3, 4.0, 30)), np.sort(rng.uniform(4.45, 5.25, 14))]:
+        J = solve(round(max(float(t), -1.), 3)); p = J['chest'][0]+J['chest'][1]@np.array([rng.normal(0, .055), .17, -.17+rng.normal(0, .04)]); o.append((t+(.42 if t < 4.2 else .30), p[0]+rng.normal(0, .015), p[1]+rng.normal(.03, .03)))
     return o
 
 
@@ -68,7 +68,7 @@ def _stages():
 
 def build_snow_bed(subsurface=True):
     """Create the snow, key its shapes to the fall, and return a function that places the flying clumps for a given time."""
-    x0, y0, D = _stages(); centre = to_world(np.array([0, .30, 0]))[:2]
+    x0, y0, D = _stages(); centre = to_world(np.array([.25, .10, 0]))[:2]
     r = np.r_[.0005, .02, np.geomspace(.05, 24, 860)]; a = np.linspace(0, 2*np.pi, 1200, endpoint=False); AA, RR = np.meshgrid(a, r); gx, gy = centre[0]+RR*np.cos(AA), centre[1]+RR*np.sin(AA); gz = snow_height(gx, gy)
     at = lambda d, x, y, o=1: map_coordinates(d, [(np.asarray(y)-y0)/CELL, (np.asarray(x)-x0)/CELL], order=o, mode='constant')
     P = np.stack([gx, gy, gz], -1); V, F = gridmesh(P, True); SN = near_snow(subsurface); far = np.hypot(gx, gy)

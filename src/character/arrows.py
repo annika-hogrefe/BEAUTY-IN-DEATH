@@ -3,7 +3,8 @@ import numpy as np
 from utils.geometry import gridmesh, join, tube
 
 # (s, x) on the chest, direction of the shaft (right, forward, up) in chest space, visible length
-WOUNDS = [((.120, -.100), (-.12, 1.0, -.10), .36), ((.094, .074), (.06, 1.0, -.04), .35), ((.222, -.020), (-.03, 1.0, -.20), .39)]
+# They came from different archers a little to his left, so angles and depths differ.
+WOUNDS = [((.142, -.092), (-.21, 1.0, -.08), .35), ((.134, .074), (-.04, 1.0, -.15), .34), ((.252, -.034), (-.10, 1.0, -.30), .35)]
 
 
 def arrow(vis):

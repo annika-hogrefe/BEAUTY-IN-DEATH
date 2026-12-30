@@ -8,8 +8,8 @@ from scene.layout import BODY_TO_WORLD, to_world
 from utils.helpers import CONFIG, FPS, FRAME_COUNT
 
 VFOV = CONFIG['camera']['vertical_fov_degrees']
-HOLD_CUT = 420            # from this frame his body is out of sight and the near snow comes from one high-quality still
-HOLD_FRAME = 456
+HOLD_CUT = 424            # from this frame the near view may come from one high-quality still (off by default)
+HOLD_FRAME = 440
 HOLD_VFOV = 74.0
 _LOOK = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])         # camera axes (right, up, backward) inside the head
 
@@ -19,7 +19,7 @@ def cam_matrix(t):
     p, r = solve(round(float(t), 6))['eye']; return BODY_TO_WORLD@r@_LOOK, to_world(p)
 
 
-_focus = PchipInterpolator([-1, 5, 6.4, 7.4, 7.9, 8.5, 10.3, 11.2, 12.4, 14, 25], np.log([.50, .50, .55, .55, .60, .42, .42, 1.2, 8, 60, 200]))
+_focus = PchipInterpolator([-1, 3, 4.4, 5.2, 5.6, 6.2, 6.8, 7.6, 8.8, 10.2, 12, 25], np.log([.50, .50, .55, .55, .60, .55, .50, .75, 5, 50, 200, 200]))
 def focus_log(t): return _focus(np.clip(t, -1, 25))      # log of the distance his eyes focus at
 
 

@@ -53,7 +53,8 @@ Only what his own eyes can reach is modelled: chest, arms, gauntlets, waist, leg
 
 ## Format
 
-Widescreen 16:9, 1920 x 1080. The last image is the landscape alone.
+Widescreen 16:9, 1920 x 1080. In the last image he lies on his back: three arrows against the peaks, pines
+leaning in from both sides, and a large sky.
 
 ## Sound
 

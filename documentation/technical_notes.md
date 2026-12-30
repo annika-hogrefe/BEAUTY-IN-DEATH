@@ -35,7 +35,8 @@ so nothing can drift apart.
 - **Arms and legs** use two-bone IK. Bones never stretch and the wrist is limited to 48 degrees.
 - **Walking.** Feet are planted first, then the pelvis is carried from foot to foot, as low as the legs require. Planted feet do
   not slide.
-- **On hands and knees** the knees stay where they sank in, and the arms decide how high the chest can be.
+- **Falling.** From `TOPPLE` on, nothing holds the pelvis up. It drops, trunk and legs roll after it, and hand, hip, shoulder and
+  helmet strike in turn. The camera only rides along: lying on his back is where the body ends up, not a new camera position.
 - **Fingers** close joint by joint and stop where they would touch the breastplate or a shaft.
 - **Impacts** send damped shocks through pelvis, chest, head and arrows.
 - `tests/check_body.py` measures clipping of both arms against chest, shafts and legs, and checks sliding feet, bone lengths, neck bend and speed.
@@ -53,7 +54,8 @@ position-based chains that collide with chest, legs, shafts and snow.
 
 ## View and atmosphere
 
-- 66-degree vertical field of view, about 98 degrees horizontal: close to what a person takes in.
+- 60-degree vertical field of view, about 91 degrees horizontal. A wider lens stretched arms and arrows and pushed the chest away,
+  which made the body look like a model in front of a camera.
 - The mountains are kilometres away, so one panorama serves every frame. Clouds, and three states of mist, are blended over it.
 - Near snow is real geometry and melts into the panorama between about 9 and 17 m, softened by depth-aware ground fog.
 

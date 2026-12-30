@@ -1,6 +1,6 @@
 """Physical checks on the whole performance: python tests/check_body.py
 
-No plate of either arm may enter the breastplate, a shaft or a leg; bones keep their length; joints stay within human range; nothing jumps."""
+No plate of either arm may enter the breastplate, a shaft or a leg; shafts stay clear of legs and snow; bones keep their length; joints stay within human range; nothing jumps."""
 import os, sys
 os.environ.setdefault('OMP_NUM_THREADS', '1')
 from multiprocessing import get_context
@@ -9,6 +9,7 @@ import numpy as np
 from animation import collapse as C
 from animation.body import _SHAFTS, solve
 from character import armour as G, rigging as R
+from scene.layout import body_ground
 from utils.helpers import FPS, FRAME_COUNT
 
 rng = np.random.default_rng(0)
@@ -56,11 +57,25 @@ print('deepest contact, millimetres (0 = never touches):')
 for k, (d, t) in sorted(worst.items(), key=lambda q: -q[1][0]):
     bad = d > .004; fail += bad; print(f'  {k:28s}{d*1000:6.1f} at {t:5.2f} s {"  <-- CLIPS" if bad else ""}')
 slide = 0
-for fr in range(int(C.STEPS[0][1]*FPS), int(5.2*FPS)):          # a planted foot must not slide
+for fr in range(int(C.STEPS[0][1]*FPS), int((C.STEPS[-1][2]+.25)*FPS)):          # a planted foot must not slide
     t = fr/FPS
     for s in 'rl':
         if any(q[0] == s and q[1]-.2 < t < q[2]+.1 for q in C.STEPS): continue
         slide = max(slide, np.linalg.norm(solve(round(t, 6))['foot_'+s][0]-solve(round(t+1/FPS, 6))['foot_'+s][0]))
 print('largest slide of a planted foot: %.1f mm per frame' % (slide*1000)); fail += slide > .003
+def gap(a0, a1, b0, b1): u, v = np.meshgrid(np.linspace(0, 1, 25), np.linspace(0, 1, 25)); return np.linalg.norm(a0+u[..., None]*(a1-a0)-b0-v[..., None]*(b1-b0), axis=-1).min()
+least = {}; turn = []
+for fr in range(0, FRAME_COUNT, 2):                                # shafts against legs and snow, one leg against the other
+    t = fr/FPS; J = solve(round(t, 6)); P, Q = J['chest']; leg = {(b, l): (J[f'{b}_{l}'][0], J[f'{e}_{l}'][0]) for b, e in (('thigh', 'shin'), ('shin', 'foot')) for l in 'rl'}
+    def low(n, v): least[n] = min(least.get(n, (9, 0)), (v, t))
+    for i, (a, u, L) in enumerate(_SHAFTS):
+        tip = P+Q@(a+u*L); low('shaft above the snow', tip[2]-body_ground(tip[0], tip[1]))
+        for (b, l), q in leg.items(): low('shaft to '+b, gap(P+Q@(a+u*.05), tip, *q)-(.080 if b == 'thigh' else .055))
+    for b in ('thigh', 'shin'):
+        for c in ('thigh', 'shin'): (p0, p1), (q0, q1) = leg[b, 'r'], leg[c, 'l']; low(f'right {b} to left {c}', gap(p0+.35*(p1-p0) if b == 'thigh' else p0, p1, q0+.35*(q1-q0) if c == 'thigh' else q0, q1)-(.066 if b == 'thigh' else .050)-(.066 if c == 'thigh' else .050))
+    turn.append((R.angle_between(J['eye'][1], solve(round(t+1/FPS, 6))['eye'][1])*FPS, t))
+print('least clearance, millimetres:')
+for n, (v, t) in least.items(): bad = v < -.012; fail += bad; print(f'  {n:28s}{v*1000:6.0f} at {t:5.2f} s {"  <-- TOUCHES" if bad else ""}')
+print('fastest turn of the eyes %.0f deg/s at %.2f s' % max(turn))
 print('largest neck bend', '%.0f deg at %.1f s' % max(neck)); print('top speeds (m/s):', {k: f'{v:.1f} at {t:.2f}s' for k, (v, t) in jump.items()})
 sys.exit(bool(fail))
