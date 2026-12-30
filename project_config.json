@@ -41,7 +41,7 @@
     "disturbance":         { "enabled": true, "amount": 1.0 }
   },
   "camera_realism": {
-    "motion_blur":    { "enabled": true, "shutter": 0.5 },
+    "motion_blur":    { "enabled": true, "shutter": 0.5, "shutter_while_falling": 0.95 },
     "head_inertia":   { "enabled": true, "amount": 1.0 },
     "micro_movement": { "enabled": true, "amount": 1.0 }
   },

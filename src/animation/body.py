@@ -75,7 +75,7 @@ def _sole(side, t):
 def _walk():
     """Pelvis path that carries his weight from foot to foot, as low as his legs require."""
     ts = np.arange(-1.5, 6.5, 1/96); a = {s: np.array([_sole(s, t)[0] for t in ts]) for s in 'rl'}; lift = {s: np.array([C.foot(s, t)[2]+.055 for t in ts]) for s in 'rl'}
-    bear = lift['l']-lift['r']; x = gaussian_filter1d(np.clip(bear/.05, -1, 1)*.040, 20)-.004; y = gaussian_filter1d((a['r'][:, 1]+a['l'][:, 1])/2, 26)+.035
+    bear = lift['l']-lift['r']; on = .5+.5*np.clip(bear/.05, -1, 1); x = gaussian_filter1d(.62*(a['r'][:, 0]*on+a['l'][:, 0]*(1-on)), 17)-.004; y = gaussian_filter1d((a['r'][:, 1]+a['l'][:, 1])/2, 22)+.045
     top = np.min([a[s][:, 2]+np.sqrt(np.maximum(LEG**2-(x+sg*R.HIP[0]-a[s][:, 0])**2-(y-a[s][:, 1])**2, .2)) for s, sg in (('r', 1), ('l', -1))], axis=0)-R.HIP[2]
     return ts, x, y, gaussian_filter1d(minimum_filter1d(top, 21), 12)-.012
 
@@ -102,10 +102,10 @@ def trunk(t):
     b = float(breath(t)); f = C.frailty(t)
     fw, ri, tu = C.PELVIS_LEAN(t); sr, sf = C.sway(t); Rp = R.lean(fw+.25*sf, ri+.25*sr, tu); P = _pelvis(t, Rp)
     quake = float(np.interp(t, [2.4, 3.4, 4.5, C.KNEE_DOWN_R], [.1, .9, 1., 0])); P = P+quake*np.array([.0020*wander(t, 102, 5.), .0022*wander(t, 104, 5.5), -.0025*abs(wander(t, 105, 6.))])
-    step = sum(C.ring(t, b_, .8 if k < 2 else .35, 2.6, 6) for k, (_, _, b_, *_) in enumerate(C.STEPS))
+    step = sum(C.ring(t, b_, 1.5*g, 2.0, 5.5) for (_, _, b_, *_), g in zip(C.STEPS, C.HEAVY))
     # chest: lifts with each breath, sways with him, and gives a little at every contact
     W = P+Rp@R.WAIST; fw, ri, tu = C.CHEST_LEAN(t); lying = float(np.interp(t, [C.SHOULDER, C.HEAD+.4], [0, 1])); f_ = f*(1-.75*lying)
-    fw += .55*sf+f_*1.3*wander(t, 111, .5)-1.5*b*(1-.6*lying)+1.0*step+C.ring(t, C.KNEE_DOWN_R, 1.6, 1.9, 6)+C.ring(t, C.HIP, 1.8, 2.2, 7)-C.ring(t, C.HEAD, 1.2, 2.6, 7); ri += .60*sr+f_*1.2*wander(t, 112, .45)+C.ring(t, C.KNEE_DOWN_R, 1.5, 1.8, 6)-C.ring(t, C.KNEE_DOWN_L, 1.3, 1.9, 6)-C.ring(t, C.HIP, 1.6, 2.3, 7)+C.ring(t, C.HEAD, 1.4, 2.1, 6); tu += f_*.9*wander(t, 113, .4)
+    fw += .55*sf+f_*1.3*wander(t, 111, .5)-1.5*b*(1-.6*lying)+1.0*step+C.ring(t, C.KNEE_DOWN_R, 2.6, 1.9, 6)+C.ring(t, C.HIP, 1.8, 2.2, 7)-C.ring(t, C.HEAD, 1.2, 2.6, 7); ri += .60*sr+f_*1.2*wander(t, 112, .45)+C.ring(t, C.KNEE_DOWN_R, 1.5, 1.8, 6)-C.ring(t, C.KNEE_DOWN_L, 1.3, 1.9, 6)-C.ring(t, C.HIP, 1.6, 2.3, 7)+C.ring(t, C.HEAD, 1.4, 2.1, 6); tu += f_*.9*wander(t, 113, .4)
     prop = float(np.interp(t, [C.HAND_R, C.HAND_R+.08, 6.25, 6.45], [0, 1, 1, 0])); ri += prop*.6*wander(t, 114, 5.5); fw += prop*.45*wander(t, 115, 5.)          # the arm that should hold him gives
     Rc = R.lean(fw, ri, tu); return P, Rp, W, W+Rc@(R.NOTCH+np.array([0, .006*b, .008*b])), Rc
 
@@ -116,9 +116,9 @@ _look = lambda yaw, pitch, roll: R.rz(-(yaw-BODY_YAW))@R.rx(pitch)@R.ry(-roll)
 
 def _aim(t):
     """Where his neck pulls his gaze: what he tries to look at while he can hold his head, the way it hangs from his chest once he cannot."""
-    b = float(breath(t)); k = C.frailty(t); sr, sf = C.sway(t); step = sum(C.ring(t, b_, .8 if i < 2 else .35, 2.6, 6) for i, (_, _, b_, *_) in enumerate(C.STEPS)); yaw, pit, rol = C.GAZE(t)
+    b = float(breath(t)); k = C.frailty(t); sr, sf = C.sway(t); step = sum(C.ring(t, b_, 1.6*g, 2.2, 5.5) for (_, _, b_, *_), g in zip(C.STEPS, C.HEAVY)); yaw, pit, rol = C.GAZE(t)
     yaw += k*(1.1*wander(t, 121, .55)+.20*wander(t, 122, 2.1)); pit += k*(.95*wander(t, 123, .6)+.22*wander(t, 124, 2.3))+.9*b-1.1*step-.25*sf
-    rol += -.45*sr+k*(1.1*wander(t, 125, .5)+.15*wander(t, 126, 1.8))+sum((1 if s == 'r' else -1)*C.ring(t, b_, .6, 1.8, 5) for s, _, b_, *_ in C.STEPS)
+    rol += -.45*sr+k*(1.1*wander(t, 125, .5)+.15*wander(t, 126, 1.8))+sum((1 if s == 'r' else -1)*C.ring(t, b_, 1.4*g, 1.6, 4.5) for (s, _, b_, *_), g in zip(C.STEPS, C.HEAVY))
     held, limp = _look(yaw, pit, rol), float(C.LIMP(t)[0])
     if limp <= 0: return held
     turn, bend, tip = C.NECK(t); return R.slerp(held, trunk(t)[4]@R.rz(-turn)@R.rx(bend)@R.ry(-tip), limp)

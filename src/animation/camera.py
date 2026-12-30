@@ -23,6 +23,11 @@ _focus = PchipInterpolator([-1, 2.4, 2.9, 3.5, 4.1, 4.5, 5.0, 5.9, 6.6, 7.0, 7.8
 def focus_log(t): return _focus(np.clip(t, -1, 26))      # log of the distance his eyes focus at
 
 
+def shutter(t):
+    """Exposure as a fraction of a frame: long while he staggers and drops to his knees, ordinary from the moment he tips over."""
+    m = CONFIG['camera_realism']['motion_blur']; return m['enabled']*float(np.interp(t, [5.60, 6.20], [m['shutter_while_falling'], m['shutter']]))
+
+
 def animate_camera(scene):
     """Create the eyes and key them on every frame."""
     cd = bpy.data.cameras.new('Eyes'); cam = bpy.data.objects.new('Eyes', cd); scene.collection.objects.link(cam); scene.camera = cam

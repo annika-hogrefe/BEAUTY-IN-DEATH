@@ -16,7 +16,7 @@ _lost = PchipInterpolator([-2, 2.0, 2.45, 2.95, 3.5, 3.95, 4.35, 5.0, 6.2, HEAD,
 
 def _shock(t):
     """Contacts jolt his sight for a moment."""
-    return sum(g*np.exp(-(t-a)/.16)*(1-np.exp(-(t-a)/.02)) for a, g in ((KNEE_DOWN_R, .35), (KNEE_DOWN_L, .30), (HAND_R, .15), (HIP, .45), (SHOULDER, .8), (HEAD, 1.)) if t > a)
+    return sum(g*np.exp(-(t-a)/.16)*(1-np.exp(-(t-a)/.02)) for a, g in ((KNEE_DOWN_R, .55), (KNEE_DOWN_L, .45), (HAND_R, .15), (HIP, .45), (SHOULDER, .8), (HEAD, 1.)) if t > a)
 
 
 def edge_blur(t): return _k('peripheral_softness')*float(_edge(np.clip(t, -2, 30)))

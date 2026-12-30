@@ -61,5 +61,5 @@ leaning in from both sides, and a large sky.
 
 Close, slightly laboured breath heard from inside a helmet, wool and mail shifting, a rare quiet clink, understated wind and soft
 snowfall. The wind rises with the flurry and lets go again. His weight
-reaches the snow heavily but softly: muffled pressure, without low-frequency hits.
+reaches the snow heavily but softly, as muffled pressure. Only his knees make a dull, dry thud.
 Breathing weakens as the landscape opens up. No heartbeat, no dialogue and no music.

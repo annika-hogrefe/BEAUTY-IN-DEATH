@@ -7,9 +7,9 @@ He does not perform a fall and he does not lie down carefully. His legs stop hol
 
 | Time | Beat | What happens |
 |---|---|---|
-| 0.7-2.4 s | **Looking down** | A last halting step. Three arrows in his breastplate, one snapped off, his hand beside it. |
-| 2.4-4.2 s | **Trying to stay up** | He lifts his head for something to steady himself by. At 3.1 s his left knee gives, he catches it and saves himself with one short step. |
-| 4.4-5.4 s | **The legs fail** | His head drops. The pelvis sinks, speeding up; the right knee hits the snow at 5.17 s, the left at 5.31 s. The torso follows and folds. |
+| 0.7-2.4 s | **Looking down** | Two long, uneven steps (landing at 1.10 and 2.12 s); his knees give under each one and the second foot crosses in front of the first. Three arrows in his breastplate, one snapped off, his hand beside it. |
+| 2.4-4.2 s | **Trying to stay up** | He lifts his head for something to steady himself by. A quick step thrown out to the right (2.86 s) buckles deeply; he sways back the other way and saves himself with one more (3.72 s). |
+| 4.6-5.4 s | **The legs fail** | His head drops. He holds for a moment, then goes down all at once: the right knee hits the snow at 5.17 s, the left at 5.31 s, with a dull thud and a burst of snow. The torso follows and folds. |
 | 5.4-6.1 s | **Tipping** | No pause on his knees: he slides off his heels to the right. The right hand reaches for the snow (5.92 s) and does not hold him. The left only lags behind. |
 | 6.1-7.1 s | **Down** | Hip 6.08 s, shoulder 6.66 s, helmet 6.98 s, left hand 7.06 s. He rolls onto his back. |
 | 7.1-9 s | **Disorientation** | Limbs settle, snow hangs in the air, sight is blurred and briefly doubled. |
@@ -20,7 +20,7 @@ He does not perform a fall and he does not lie down carefully. His legs stop hol
 
 | | Before | During the fall | After |
 |---|---|---|---|
-| Wind (`animation/weather.py`) | breeze, one short gust at 2.3 s | rises from 4.4 s, strongest 6.1-7 s | falls away until about 11 s |
+| Wind (`animation/weather.py`) | breeze, one short gust at 2.3 s | rises from 4.6 s, strongest 6.1-7 s | falls away until about 11 s |
 | Air | haze over the far view | drifting powder hides the mountains | clears slowly until the end |
 | Sight (`animation/vision.py`) | clear, edges soften from 3 s | focus lost at each contact | steadies; focus still drifts now and then |
 
@@ -34,5 +34,5 @@ Hand poses are in `src/animation/body.py`. Camera, snow, blood, cords, breath va
 ## Limits that keep it believable
 
 `tests/check_body.py` measures his centre of mass, head and hands. It fails if the fall is too gentle to be a falling body as well as
-if it is too violent: his weight must sink at 0.8-1.6 m/s, his head must be jolted by 0.5-1.4 g, and while he goes down his gaze may
+if it is too violent: his weight must sink at 0.8-1.9 m/s, his head must be jolted by 0.5-1.8 g, and while he goes down his gaze may
 not stray more than 50 degrees from his own chest. It also fails if a hand passes through an arrow, the armour or a leg.

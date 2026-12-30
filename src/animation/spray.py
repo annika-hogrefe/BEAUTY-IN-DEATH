@@ -13,6 +13,7 @@ def _burst(count, speed, up, spread):
     """Launch state for every particle: time, position, velocity."""
     out = []
     for t0, x, y, g in IMPACTS:
+        _rng = np.random.default_rng([count, int(round(t0*1000))])          # its own dice: changing one contact leaves the others alone
         n = int(count*g); a = _rng.uniform(0, 2*np.pi, n); r = spread*(.35+.65*g)*np.sqrt(_rng.random(n)); v = speed*(.45+.55*g)*_rng.lognormal(0, .45, n)
         p = to_world(np.stack([x+r*np.cos(a), y+r*np.sin(a), 0*a], 1)); p[:, 2] = snow_height(p[:, 0], p[:, 1], False)+.01
         vel = np.stack([np.cos(a)*v, np.sin(a)*v, up*(.4+.6*g)*_rng.uniform(.25, 1.1, n)], 1)@BODY_TO_WORLD.T; out.append((t0+_rng.uniform(0, .10, n), p, vel))

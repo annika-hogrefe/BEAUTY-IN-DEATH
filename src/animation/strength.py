@@ -56,7 +56,7 @@ def hang(aim, neck, firmness, rate=120):
     R = A[0]; w = np.zeros(3); out = [R]
     for i in range(1, len(ts)):
         f = 2*np.pi*firmness(ts[i]); turn = _vec(A[i]@A[i-1].T)*rate; up = R[:, 2]*.10+R[:, 1]*.03          # from the neck joint to the middle of the helmet
-        w = w+(f*f*_vec(A[i]@R.T)-1.2*f*(w-.45*turn)-np.cross(up, acc[i])*float(np.interp(ts[i], [4.2, 4.8, 8, 9], [0, 5., 5., 0])))/rate; R = _rot(w/rate)@R; out.append(R)
+        w = w+(f*f*_vec(A[i]@R.T)-1.2*f*(w-.45*turn)-np.cross(up, acc[i])*float(np.interp(ts[i], [.2, .8, 4.2, 4.8, 8, 9], [0, 2.2, 2.2, 5., 5., 0])))/rate; R = _rot(w/rate)@R; out.append(R)
     def at(t):
         x = np.clip((t-ts[0])*rate, 0, len(ts)-1.001); i = int(x); return _rot(_vec(out[i+1]@out[i].T)*(x-i))@out[i]
     return at

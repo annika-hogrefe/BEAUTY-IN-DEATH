@@ -7,7 +7,7 @@ from numba import njit
 from animation.breathing import BREATHS
 from animation.collapse import LIGHT_ARRIVES
 from animation import spray, vision, weather
-from animation.camera import HOLD_CUT, HOLD_FRAME, HOLD_VFOV, VFOV, cam_matrix, focus_log
+from animation.camera import HOLD_CUT, HOLD_FRAME, HOLD_VFOV, VFOV, cam_matrix, focus_log, shutter
 from rendering.film_look import Grader
 from scene.layout import PLATE_EL, PLATE_YAW, snow_height
 from utils.helpers import CONFIG, DURATION, FIRST_FRAME, FPS, FRAME_COUNT, cache_path, project_path, read_exr, read_rgb
@@ -181,9 +181,9 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
         bg = far.view(R, F, W, H, t); fd = float(np.exp(focus_log(t))); soft = .0012*F/fd*.55
         if soft > .4: bg = cv2.GaussianBlur(bg, (0, 0), soft)
         # the far view turns with his head during the exposure; everything near him was blurred by the renderer
-        mb = CONFIG['camera_realism']['motion_blur']; half = mb['shutter']/2*mb['enabled']; sh = [cam_matrix(t+s_/FPS)[0] for s_ in (-half, half)]; mv = np.arccos(np.clip((np.trace(sh[0].T@sh[1])-1)/2, -1, 1))*F
+        half = shutter(t)/2; sh = [cam_matrix(t+s_/FPS)[0] for s_ in (-half, half)]; mv = np.arccos(np.clip((np.trace(sh[0].T@sh[1])-1)/2, -1, 1))*F
         if mv > .8:
-            n = int(min(25, 3+mv/1.5)); acc = np.zeros_like(bg); K_ = Kmat(F, W, H); Ki = np.linalg.inv(K_)
+            n = int(min(41, 3+mv/1.5)); acc = np.zeros_like(bg); K_ = Kmat(F, W, H); Ki = np.linalg.inv(K_)
             for s_ in np.linspace(-half, half, n): acc += cv2.warpPerspective(bg, K_@R.T@cam_matrix(t+s_/FPS)[0]@Ki, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
             bg = acc/n
         near_alpha = im[..., 3]; im = im[..., :3]+bg*(1-np.clip(im[..., 3:], 0, 1))

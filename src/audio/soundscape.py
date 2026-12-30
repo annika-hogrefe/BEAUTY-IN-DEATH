@@ -1,13 +1,13 @@
 """Sound, fully synthesised, as he hears it himself: breath inside a helmet, wool and mail shifting, soft snow, a little wind.
-Nothing announces the fall. Wind rises with the flurry and lets go again. His weight reaches the snow as pressure and friction: heavy, soft,
-muffled, without a low-frequency blow.
+Nothing announces the fall. Wind rises with the flurry and lets go again. His knees strike the ground under the snow with a dull, dry thud;
+the rest of his weight arrives as pressure and friction, heavy, soft and muffled.
 Breath timing comes from animation/breathing.py, so picture and sound share one performance."""
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, fftconvolve, sosfilt
 from animation import weather
 from animation.breathing import BREATHS
-from animation.collapse import FAIL, FOLD_L, FOLD_R, HAND_L, HAND_R, HEAD, HIP, KNEE_DOWN_L, KNEE_DOWN_R, SHOULDER, STEPS, TOPPLE
+from animation.collapse import FAIL, HEAVY, FOLD_L, FOLD_R, HAND_L, HAND_R, HEAD, HIP, KNEE_DOWN_L, KNEE_DOWN_R, SHOULDER, STEPS, TOPPLE
 from utils.helpers import DURATION, FIRST_FRAME, FPS, wander
 
 
@@ -66,6 +66,10 @@ def build_soundscape(path):
         for k in range(11): f = f0*(1+k*.62+rng.uniform(-.12, .12)); x += np.sin(2*np.pi*f*u+rng.uniform(0, 6))*np.exp(-u/(dec/(1+.35*k)))*rng.uniform(.3, 1)/(1+k*.22)
         x += bp(noise(n), 1500, 7000)*np.exp(-u/.007)*1.2; x *= np.minimum(1, u/.0012); j = int(at*SR)
         if 0 <= j < N-n: A[j:j+n] += pan(x*g*.10, p)
+    low = np.zeros((N, 2)); own = np.random.default_rng(66)
+    def dull(at, g, p, f0, dec):          # weight stopped by frozen ground under soft snow: short, dark, no ring and no tail
+        n = int(.45*SR); u = np.arange(n)/SR; x = np.sin(2*np.pi*f0*(u+.012*(1-np.exp(-u/.018))*1.6))*np.exp(-u/dec)+.75*norm(bp(own.normal(size=n), 85, 330))*np.exp(-u/(dec*.62))
+        x = lp(x*np.minimum(1, u/.006), 420); j = int(at*SR); low[j:j+n] += pan(x*g, p*.5)
     def rustle(at, L, g, p):
         n = int(L*SR); u = np.linspace(0, 1, n); x = np.zeros(n); q = rng.integers(0, n, int(L*330)); x[q] = rng.exponential(1, len(q))*rng.choice([-1, 1], len(q)); x = bp(x, 3200, 9500, 1)*np.sin(np.pi*u)**1.2; j = int(at*SR); b = min(j+n, N); a = max(j, 0); A[a:b] += pan(x*g, p)[a-j:b-j]
     def creak(at, L, g, p):
@@ -80,18 +84,18 @@ def build_soundscape(path):
     for s, i, e, d in BREATHS:
         if s > 0: rustle(s, i+.2, .09*d**1.6, rng.uniform(-.3, .3)); cloth(s, i+e*.6, .22*d, 0); plate_hit(s+i*.8, .035*d**2, rng.uniform(900, 1300), rng.uniform(-.3, .3), .05)
     for k in range(16): plate_hit(rng.uniform(.3, 4.3), rng.uniform(.012, .035), rng.uniform(1300, 2500), .25, .035)          # trembling fingers on the breastplate
-    for k, (side, a, b, *_) in enumerate(STEPS):
-        w = (1, .9, .5)[k]; p = .22 if side == 'r' else -.22; crunch(b-.07, .50, .27*w, p); crunch(a-.06, .26, .09*w, p); rustle(a, .7, .16*w, p); cloth(a, .8, .30*w, p); plate_hit(b+.03, .055*w, 760+90*k, p, .06); creak(a+.1, .45, .12*w, p)
+    for k, ((side, a, b, *_), w) in enumerate(zip(STEPS, HEAVY)):
+        p = .22 if side == 'r' else -.22; crunch(b-.07, .50, .27*w, p); crunch(a-.06, .26, .09*w, p); rustle(a, .7, .16*w, p); cloth(a, .8, .30*w, p); plate_hit(b+.03, .055*w, 760+90*(k % 2), p, .06); dull(b, .16*w**2, p, 78, .055); creak(a+.1, .45, .12*w, p)
     # a knee gives and is caught; then nothing catches him
-    cloth(2.85, .6, .38, -.2); creak(2.95, .5, .15, -.1); plate_hit(3.12, .045, 980, -.2, .05); rustle(FOLD_R[0]-.1, .9, .22, 0); cloth(FAIL, .8, .62, 0); creak(FOLD_L[0], .5, .20, .1); plate_hit(4.78, .045, 1320, .2, .05)
-    press(KNEE_DOWN_R, .50, .62, .15, 1.2); plate_hit(KNEE_DOWN_R+.03, .10, 690, .2, .07); press(KNEE_DOWN_L, .52, .52, -.18, 1.2); plate_hit(KNEE_DOWN_L+.03, .075, 930, -.2, .06); rustle(KNEE_DOWN_R-.03, .7, .24, 0)
+    cloth(2.92, .6, .38, .2); creak(3.0, .5, .15, .1); plate_hit(3.08, .045, 980, .2, .05); cloth(3.76, .6, .34, -.2); creak(3.84, .5, .13, -.1); rustle(FOLD_R[0]-.1, .9, .22, 0); cloth(FAIL, .8, .62, 0); creak(FOLD_L[0], .5, .20, .1); plate_hit(4.78, .045, 1320, .2, .05)
+    dull(KNEE_DOWN_R, 1., .15, 66, .085); dull(KNEE_DOWN_L, .72, -.18, 74, .075); press(KNEE_DOWN_R, .50, .74, .15, 1.2); plate_hit(KNEE_DOWN_R+.03, .10, 690, .2, .07); press(KNEE_DOWN_L, .52, .62, -.18, 1.2); plate_hit(KNEE_DOWN_L+.03, .075, 930, -.2, .06); rustle(KNEE_DOWN_R-.03, .7, .24, 0)
     cloth(TOPPLE, .8, .60, .2); press(HAND_R, .42, .46, .45); plate_hit(HAND_R+.03, .065, 1080, .4, .05); press(HIP, .70, .62, .2, 1.5); plate_hit(HIP+.04, .075, 620, .2, .07); rustle(HIP, .8, .22, .1)
     cloth(6.2, .9, .62, .1); creak(6.3, .5, .18, .1); press(SHOULDER, .95, .82, .25, 1.7); plate_hit(SHOULDER+.04, .10, 560, .3, .09); plate_hit(SHOULDER+.15, .045, 1180, .1, .05); press(HEAD, .75, .52, .05, 1.8); plate_hit(HEAD+.04, .045, 740, 0, .08); press(HAND_L, .40, .24, -.45); rustle(6.9, 1.0, .20, 0)
     for at, g, f0, p in ((7.42, .035, 1350, -.3), (7.75, .022, 1700, .2), (8.35, .015, 1500, -.1)): plate_hit(at, g, f0, p, .05)       # settling
     press(7.65, .7, .16, .1, 1.5); press(9.35, 1.3, .12, 0, 1.5); press(10.6, 1.2, .09, 0, 1.5); creak(10.4, .8, .06, 0); rustle(14.4, 1.4, .05, 0)      # snow under the back of his helmet as his head turns
     A = np.stack([hp(lp(A[:, 0], 3600, 1), 110), hp(lp(A[:, 1], 3600, 1), 110)], 1)
 
-    mix = W*.80+S+pan(B*.86, 0)+A*1.45
+    mix = W*.80+S+pan(B*.86, 0)+A*1.45+low*.60
     ir = np.stack([hp(noise(int(1.6*SR)), 300)*np.exp(-np.arange(int(1.6*SR))/(.35*SR)) for _ in (0, 1)], 1); ir /= np.sqrt((ir**2).sum(0)); wet = np.stack([fftconvolve(A[:, c]+.12*B, ir[:, c])[:N] for c in (0, 1)], 1); mix += wet*.05
     mix *= np.clip((t-FIRST_FRAME/FPS)/.25, 0, 1)[:, None]*np.interp(t, [0, DURATION-1.0, DURATION], [1, 1, .0])[:, None]**.8
     mix = mix*(.052/np.sqrt((mix**2).mean())); mix = np.tanh(mix/.7)*.7          # a quiet track: nothing is pushed against the ceiling

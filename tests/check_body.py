@@ -87,6 +87,6 @@ h = np.array([mass(J)[2] for J in Js]); v = np.gradient(h, 1/FPS/2); drop = -np.
 def off(J): d = J['chest'][0]+J['chest'][1]@np.array([0, .1, -.15])-J['eye'][0]; return np.degrees(np.arccos(d@J['eye'][1][:, 1]/np.linalg.norm(d)))
 away = max(off(J) for t, J in zip(T_, Js) if C.FAIL+.4 < t < C.HEAD)
 print(f'centre of mass {h[0]:.2f} m standing, {h[-1]:.2f} m lying')
-for name, value, lo, hi in (('fastest sinking of his weight, m/s', -v.min(), .8, 1.6), ('fall of his weight, g', drop, .20, .9), ('head speed, m/s', jump['eye'][0], .9, 1.5), ('head turn, deg/s', max(turn)[0], 60, 140), ('head jolt at contact, g', jolt.max(), .5, 1.4), ('hand speed, m/s', max(jump['hand_r'][0], jump['hand_l'][0]), 0, 2.), ('knee speed, m/s', max(jump['shin_r'][0], jump['shin_l'][0]), 0, 2.2), ('gaze away from his chest, deg', away, 0, 50)):
+for name, value, lo, hi in (('fastest sinking of his weight, m/s', -v.min(), .8, 1.9), ('fall of his weight, g', drop, .20, .9), ('head speed, m/s', jump['eye'][0], .9, 1.8), ('head turn, deg/s', max(turn)[0], 60, 140), ('head jolt at contact, g', jolt.max(), .5, 1.8), ('hand speed, m/s', max(jump['hand_r'][0], jump['hand_l'][0]), 0, 2.), ('knee speed, m/s', max(jump['shin_r'][0], jump['shin_l'][0]), 0, 2.2), ('gaze away from his chest, deg', away, 0, 50)):
     bad = not lo <= value <= hi; fail += bad; print(f'  {name:36s}{value:7.2f}  allowed {lo} to {hi} {"  <-- OUT OF RANGE" if bad else ""}')
 sys.exit(bool(fail))

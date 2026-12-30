@@ -49,7 +49,7 @@ There are no embers, because there is no fire in this scene.
 
 | Effect | Setting | Purpose |
 |---|---|---|
-| Motion blur | shutter 0.5 (180 degrees) | True blur of body and arrows; the far view turns with the same shutter |
+| Motion blur | shutter 0.5 (180 degrees); 0.95 until he tips over (`shutter_while_falling`) | True blur of body and arrows; the far view turns with the same shutter |
 | Head inertia | 1.0 | The head lags behind the gaze, then settles |
 | Micro movement | 1.0 | Tiny irregular movement that fades with his strength |
 
