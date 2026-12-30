@@ -8,7 +8,7 @@
 |---|---|---|
 | terrain | `scene/terrain.py` | Heightfield from uplift versus river erosion |
 | sky | `scene/sky.py` | 360-degree HDR sky with ray-marched clouds |
-| landscape | `scene/environment.py` | Panorama of snow, rock, ice and several hundred thousand pines (Cycles) |
+| landscape | `scene/environment.py` | Panorama of snow, rock, ice and up to 1.3 million pines (Cycles) |
 | distance | `scene/environment.py` | How far away every pixel of that panorama is: ground calculated directly, trees rendered |
 | atmosphere | `scene/atmosphere.py` | Mist and haze ray-marched through that panorama |
 | sound | `audio/soundscape.py` | Stereo soundtrack |

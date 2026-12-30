@@ -10,12 +10,9 @@ venv/
 *.blend@
 blendcache_*/
 
-# Generated renders and caches (folders stay tracked through .gitkeep)
+# Generated renders and caches
 build/
-output/cache/
-output/previews/*
-output/final/*
-!output/**/.gitkeep
+output/
 *.exr
 *.hdr
 *.npz

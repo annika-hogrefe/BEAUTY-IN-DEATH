@@ -16,11 +16,11 @@ a hand that cannot hold him, and comes to rest on his back in a flurry of snow. 
 
 | Area | Status |
 |---|---|
-| Landscape, clouds, haze, snow flurry | Working |
-| Body, first-person view, walk, fall, snow contact | Working |
-| Engraved armour, cords and cloth | Working |
-| Film look: grade, lens, grain, smoke, motion blur | Working, every effect [adjustable](documentation/film_look.md) |
-| Sound | Working, timed to the collapse |
+| Landscape, clouds, haze, snow flurry | Finished |
+| Body, first-person view, walk, fall, snow contact | Finished |
+| Engraved armour, cords and cloth | Finished |
+| Film look: grade, lens, grain, smoke, motion blur | Finished, every effect [adjustable](documentation/film_look.md) |
+| Sound | Finished, timed to the collapse |
 | Low-resolution preview | Approved |
 | Final render | Finished: 1920 x 1080, 18.8 s. Not stored here because of its size |
 
@@ -87,6 +87,5 @@ All main settings (length, frame rate, resolution, render quality, sun position)
       utils/               configuration, files, noise, mesh primitives
     tests/                 checks for clipping, joint limits and jumps
     blender/               exported .blend files (not tracked)
-    assets/                models, textures, references, audio: only if external material is ever added
-    output/                previews and final renders (not tracked)
+    output/                previews and final renders (created when rendering, not tracked)
     documentation/         visual direction, timeline, technical notes
