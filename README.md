@@ -2,8 +2,8 @@
 
 A short widescreen film made entirely with Blender and Python, seen through the eyes of a dying knight.
 
-He staggers through the snow with three arrows in his chest. His strength runs out: he sinks to his knees, tips onto
-a hand that cannot hold him, and comes to rest on his back. All he sees now is an impossibly beautiful winter landscape.
+He staggers through the snow with three arrows in his chest. His legs give way, he drops to his knees, tips over
+a hand that cannot hold him, and comes to rest on his back in a flurry of snow. All he sees now is an impossibly beautiful winter landscape.
 
 - **First person, always.** The camera is his eyes. There are no outside views, no cutaways and no cuts.
 - **The setting.** Alpine peaks, a frozen lake, snow-laden pines and drifting mist, with warm light breaking through cloud.
@@ -12,11 +12,11 @@ a hand that cannot hold him, and comes to rest on his back. All he sees now is a
 
 ## Project status
 
-*Last updated: 29 December 2026*
+*Last updated: 30 December 2026*
 
 | Area | Status |
 |---|---|
-| Landscape, moving clouds, fog | Working |
+| Landscape, clouds, haze, snow flurry | Working |
 | Body, first-person view, walk, fall, snow contact | Working |
 | Engraved armour, cords and cloth | Working |
 | Film look: grade, lens, grain, smoke, motion blur | Working, every effect [adjustable](documentation/film_look.md) |
@@ -35,7 +35,7 @@ textures or audio samples.
    as a high-dynamic-range panorama.
 2. **Knight.** A skeleton performs the fall. Armour, cords and nearby snow follow it, the camera sits in its head, and that
    same panorama lights the scene.
-3. **Finishing.** Motion blur, snowfall, breath vapour, colour grade and synthesised sound are added, and the film is encoded.
+3. **Finishing.** Haze, wind-blown snow, motion blur, failing eyesight, colour grade and synthesised sound are added, and the film is encoded.
 
 More detail in the [technical notes](documentation/technical_notes.md).
 

@@ -63,10 +63,10 @@ def breastplate(nu=900, nv=800):
     blood = np.zeros(P.shape[:2]); wound = np.full(P.shape[:2], 9.)
     N_ = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N_ /= np.linalg.norm(N_, axis=-1, keepdims=True); N_ *= np.sign((N_@NN).mean())
     dents = np.zeros(P.shape[:2]); rng = np.random.default_rng(3)
-    for (ws, wx), _, _ in WOUNDS:
-        p, nn = chest_at(ws, wx); d = np.linalg.norm(P-p, axis=-1); wound = np.minimum(wound, d)
-        ang = np.arctan2(SS_-ws, x-wx); rag = 1+.35*np.sin(ang*3+wx*90)+.2*np.sin(ang*7+1)
-        dents -= .0085*np.exp(-(d/.019)**2); dents += .0034*np.exp(-((d-.0075*rag)/.0022)**2)
+    for (ws, wx), dr, _ in WOUNDS:
+        p, nn = chest_at(ws, wx); u = np.array(dr)/np.linalg.norm(dr); slant = u-nn*(u@nn); g_ = P-p; across = g_-(g_@u)[..., None]*u; d = np.linalg.norm(across, axis=-1)+20*np.maximum(np.linalg.norm(g_, axis=-1)-.05, 0); wound = np.minimum(wound, d)          # measured around the shaft itself, so the hole follows its angle
+        ang = np.arctan2(SS_-ws, x-wx); rag = 1+.30*np.sin(ang*4+wx*90)+.22*np.sin(ang*7+1); side_ = np.clip((g_@slant)/(d+.004)/(np.linalg.norm(slant)+.05), -1, 1)
+        dents -= .0060*np.exp(-(d/.017)**2)*(1+.6*side_); dents += .0030*np.exp(-((d-.0070*rag)/.0017)**2)*(1-.55*side_)
         # blood: soaked ring then narrow runs following gravity down the plate
         nz = grid(x*70, SS_*70, wx*50, 5, 0); blood = np.maximum(blood, np.clip(1.6-d/(.0185*(1+2.2*nz)).clip(.004), 0, 1))
         for q in range(9):      # fine runs that wander, thin out and end in a bead

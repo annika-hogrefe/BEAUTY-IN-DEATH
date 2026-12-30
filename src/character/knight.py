@@ -7,7 +7,7 @@ from animation.body import solve
 from animation.breathing import breath
 from character import armour as G
 from character import rigging as R
-from character.arrows import WOUNDS, arrow
+from character.arrows import BROKEN, WOUNDS, arrow, broken_shaft
 from scene.layout import BODY_TO_WORLD, GROUND_0
 from scene.materials import arrow_wood, cloth, feather, leather, mail_steel, sinew, steel
 from utils.geometry import tube
@@ -56,6 +56,7 @@ def build_knight():
     WO, FE, TW = arrow_wood(), [feather('GooseGrey', (.42, .40, .38), (.13, .12, .12)), feather('GooseWhite', (.62, .60, .56), (.30, .28, .26)), feather('GooseRusset', (.34, .10, .065), (.12, .035, .028))], sinew()
     for i, ((ws, wx), dr, vis) in enumerate(WOUNDS):
         p, nn = G.chest_at(ws, wx); d = Vector(dr).normalized(); a = new_empty(f'Arrow{i+1}', joint('chest')); a.location = Vector(p)-Vector(nn)*.002; a.rotation_mode = 'QUATERNION'; q = d.to_track_quat('Z', 'Y')@Quaternion((0, 0, 1), i*1.3+.4); a.rotation_quaternion = q; K.arrows.append((a, q.copy()))
+        if i == BROKEN: g = broken_shaft(vis); new_object(f'Shaft{i+1}', g['shaft'], WO, a); new_object(f'Splinters{i+1}', g['raw'], arrow_wood('TornAsh', (.50, .36, .20), (.66, .51, .32)), a); continue
         g = arrow(vis); new_object(f'Shaft{i+1}', g['shaft'], WO, a); new_object(f'Fletching{i+1}', g['vane'], FE[i], a); new_object(f'Whipping{i+1}', g['wrap'], TW, a)
     return K
 

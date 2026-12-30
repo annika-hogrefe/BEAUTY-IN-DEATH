@@ -48,16 +48,18 @@ Only what his own eyes can reach is modelled: chest, arms, gauntlets, waist, leg
 - Dark leather scales shaped like feathers over rust-brown mail.
 - **Crimson braided cord** from collar to thigh. Its partner on the other side was severed by an arrow.
 - Inspired by a reference supplied by the director. The ornament and shapes here are original.
-- **Three arrows**, always recognisable, with wooden shafts and worn goose feathers. Never enlarged for the camera.
+- **Three arrows** that look incidental: short, worn, each from another direction. One snapped off and left a splintered stump. Goose
+  feathers, real proportions, never enlarged or staged for the camera.
 - Blood is restrained: around the wounds, in the engraving, and in the snow at his feet.
 
 ## Format
 
-Widescreen 16:9, 1920 x 1080. In the last image he lies on his back: three arrows against the peaks, pines
+Widescreen 16:9, 1920 x 1080. In the last image he lies on his back: peaks rising out of thinning haze, pines
 leaning in from both sides, and a large sky.
 
 ## Sound
 
 Close, slightly laboured breath heard from inside a helmet, wool and mail shifting, a rare quiet clink, understated wind and soft
-snowfall. The fall is never announced: contacts are muffled pressure in snow, without low-frequency hits, and stay below his breath.
+snowfall. The wind rises with the flurry and lets go again. His weight
+reaches the snow heavily but softly: muffled pressure, without low-frequency hits.
 Breathing weakens as the landscape opens up. No heartbeat, no dialogue and no music.

@@ -37,13 +37,14 @@ so nothing can drift apart.
   not slide.
 - **Failing strength.** The tables in `collapse.py` are intentions. `strength.py` integrates them as heavy, damped body parts pulled by
   muscles whose strength fades, and simulates his balance as an unstable stick with reflexes that arrive 0.16 s late.
-- **Sinking.** Each leg folds in its own time. The right knee carries him alone until the left one lands.
-- **Lying down.** From `TOPPLE` on, his hips slide off his heels, one arm props him and folds, and hip, shoulder and helmet settle in
-  turn. The camera only rides along: lying on his back is where the body ends up, not a new camera position.
+- **Falling.** `falls()` takes over at `FAIL`. Between contacts a body part speeds up towards the next one, and the snow stops it within
+  about 0.13 s while giving way a few centimetres. Easing into a contact would look like a camera move, so nothing does.
+- **Order.** Pelvis first, then torso, shoulders, arms and head, each a little later than the one that carries it.
+- **Head.** `hang()` simulates it as a weight on the neck, about 1.6 Hz and slightly underdamped. During the fall its target is simply
+  how it hangs from his chest, so lag and jolts come from the body. The camera has no keys of its own at any point.
 - **Fingers** close joint by joint and stop where they would touch the breastplate or a shaft.
-- **Contacts** pass on only a small, damped give. Deep snow takes most of it.
 - `tests/check_body.py` measures clipping of both arms against chest, shafts and legs, and checks sliding feet, bone lengths, neck bend and speed.
-  It also fails if the collapse becomes violent: limits for head speed, turn, jolt and hand speed are at its end.
+  It also fails if the collapse is too soft for a falling body, or too violent: the limits are at its end.
 
 ## Snow
 
@@ -61,6 +62,10 @@ position-based chains that collide with chest, legs, shafts and snow.
 - 60-degree vertical field of view, about 91 degrees horizontal. A wider lens stretched arms and arrows and pushed the chest away,
   which made the body look like a model in front of a camera.
 - The mountains are kilometres away, so one panorama serves every frame. Clouds, and three states of mist, are blended over it.
+- **Haze** between him and the mountains uses the real distance and height of every pixel, denser low down and in drifting banks.
+- **One wind.** `animation/weather.py` drives snowfall, powder, ground drift, haze and the sound of the wind together.
+- **Failing sight** is optical only: softer edges, drifting focus, a brief double image after a jolt (`animation/vision.py`). It is
+  applied before the grade, and never hides the movement: switch `atmosphere` and `vision` off in the config to check the bare animation.
 - Near snow is real geometry and melts into the panorama between about 9 and 17 m, softened by depth-aware ground fog.
 
 ## Good to know

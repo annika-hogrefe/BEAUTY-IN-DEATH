@@ -1,12 +1,14 @@
 """Sound, fully synthesised, as he hears it himself: breath inside a helmet, wool and mail shifting, soft snow, a little wind.
-Nothing announces the fall. Contacts are pressure and friction without any low-frequency blow, and stay below the level of his breath.
+Nothing announces the fall. Wind rises with the flurry and lets go again. His weight reaches the snow as pressure and friction: heavy, soft,
+muffled, without a low-frequency blow.
 Breath timing comes from animation/breathing.py, so picture and sound share one performance."""
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, fftconvolve, sosfilt
+from animation import weather
 from animation.breathing import BREATHS
-from animation.collapse import FOLD_R, HAND_L, HAND_R, HEAD, HIP, KNEE_DOWN_L, KNEE_DOWN_R, SHOULDER, STEPS, TOPPLE
-from utils.helpers import DURATION, wander
+from animation.collapse import FAIL, FOLD_L, FOLD_R, HAND_L, HAND_R, HEAD, HIP, KNEE_DOWN_L, KNEE_DOWN_R, SHOULDER, STEPS, TOPPLE
+from utils.helpers import DURATION, FIRST_FRAME, FPS, wander
 
 
 def build_soundscape(path):
@@ -28,13 +30,15 @@ def build_soundscape(path):
             c = slow(.33, seed+5+k); moan += (bp(n, f0*.93, f0*1.05)*c+bp(n, f0*1.08, f0*1.22)*(1-c))*(1.6/(k+1))*slow(.4, seed+9+k, .1, 1)
         return body+moan*.9+bp(n, 1500, 5200)*.10*g*g
     W = np.stack([wind(100), wind(200)], 1); W /= np.abs(W).max(); W = W+.35*W[:, ::-1]
-    open_ = np.interp(t, [0, 4, 7, SHOULDER, 10.8, 14, DURATION], [.17, .16, .15, .13, .16, .24, .25]); W *= open_[:, None]      # the world opens up as he looks out
+    T_ = np.arange(0, DURATION+.1, .05); gust = np.interp(t, T_, [float(weather.flurry(q)) for q in T_]); calm = np.interp(t, [0, 4, 8.5, 11, 14.5, DURATION], [.17, .16, .20, .19, .14, .08])
+    sift = bp(noise(), 2600, 7800, 1)*(.4+.6*slow(5., 61, 0, 1))*gust**1.3*.030          # fine snow driven against steel
+    W = W*(calm+.24*gust)[:, None]+np.stack([sift, np.roll(sift, 1331)], 1)          # wind and picture follow the same gust
 
     # ---- snowfall: minute ticks and a soft hush
     S = np.zeros((N, 2)); hush = hp(noise(), 6000)*.004; S += np.stack([hush, np.roll(hush, 977)], 1)
     for _ in range(900):
         i = rng.integers(0, N-2000); L = rng.integers(120, 700); g = hp(noise(L+200), rng.uniform(3000, 8000))[200:]*np.exp(-np.arange(L)/(L*.18))*rng.uniform(.002, .014); S[i:i+L] += pan(g, rng.uniform(-1, 1))
-    S *= np.interp(t, [0, 8, 13, DURATION], [.6, .6, 1.2, 1.35])[:, None]
+    S *= np.interp(t, [0, 8, 11, DURATION], [.6, .6, 1.2, 1.45])[:, None]
 
     # ---- breath: turbulent noise through throat formants, muffled by steel and wool
     B = np.zeros(N)
@@ -75,24 +79,20 @@ def build_soundscape(path):
         n = int(L*SR); u = np.linspace(0, 1, n); y = bp(noise(n), 500, 2400, 1)*np.sin(np.pi*u)**1.5*(.6+.4*np.interp(u, np.linspace(0, 1, int(L*9)+2), rng.random(int(L*9)+2))); j = int(at*SR); b = min(j+n, N); A[j:b] += pan(y*g*.16, p)[:b-j]
     for s, i, e, d in BREATHS:
         if s > 0: rustle(s, i+.2, .09*d**1.6, rng.uniform(-.3, .3)); cloth(s, i+e*.6, .22*d, 0); plate_hit(s+i*.8, .035*d**2, rng.uniform(900, 1300), rng.uniform(-.3, .3), .05)
-    for k in range(16): plate_hit(rng.uniform(.3, 5.6), rng.uniform(.012, .035), rng.uniform(1300, 2500), .25, .035)          # trembling fingers on the breastplate
+    for k in range(16): plate_hit(rng.uniform(.3, 4.3), rng.uniform(.012, .035), rng.uniform(1300, 2500), .25, .035)          # trembling fingers on the breastplate
     for k, (side, a, b, *_) in enumerate(STEPS):
         w = (1, .9, .5)[k]; p = .22 if side == 'r' else -.22; crunch(b-.07, .50, .27*w, p); crunch(a-.06, .26, .09*w, p); rustle(a, .7, .16*w, p); cloth(a, .8, .30*w, p); plate_hit(b+.03, .055*w, 760+90*k, p, .06); creak(a+.1, .45, .12*w, p)
-    # his legs give: plates shift against one another, cloth drags, snow takes the weight
-    cloth(3.0, .8, .35, -.2); creak(3.05, .5, .14, -.1); rustle(FOLD_R[0], 1.0, .20, 0); cloth(FOLD_R[0]+.1, 1.2, .60, 0); creak(FOLD_R[0]+.2, .6, .20, .1)
-    for at, g, f0, p in ((4.52, .035, 1500, .3), (4.79, .05, 980, -.2), (5.04, .045, 1320, .2)): plate_hit(at, g, f0, p, .05)
-    press(KNEE_DOWN_R, .60, .46, .15); plate_hit(KNEE_DOWN_R+.04, .085, 690, .2, .07); press(KNEE_DOWN_L, .62, .38, -.18); plate_hit(KNEE_DOWN_L+.05, .06, 930, -.2, .06); rustle(KNEE_DOWN_R-.05, .9, .18, 0); press(6.15, .7, .16, 0, 1.3)
-    cloth(5.95, .7, .40, .25); plate_hit(6.02, .05, 1240, .25, .05); plate_hit(6.50, .04, 840, .25, .05)          # his hand slips off the shaft onto his thigh
-    cloth(TOPPLE+.1, 1.3, .55, .2); creak(TOPPLE+.2, .7, .18, .2); rustle(TOPPLE+.4, 1.0, .20, .2)
-    press(HAND_R, .55, .40, .45); plate_hit(HAND_R+.05, .05, 1080, .4, .05); press(HIP, .95, .42, .2, 1.4); plate_hit(HIP+.05, .05, 620, .2, .07); plate_hit(8.63, .035, 1430, .3, .05)
-    cloth(8.5, 1.5, .60, .15); rustle(8.75, 1.1, .22, .1); creak(8.7, .8, .18, .1); press(SHOULDER, 1.10, .50, .3, 1.5); plate_hit(SHOULDER+.06, .07, 560, .3, .09); plate_hit(SHOULDER+.22, .035, 1180, .1, .05)
-    press(HEAD, .80, .34, .05, 1.7); plate_hit(HEAD+.05, .035, 740, 0, .08); press(HAND_L, .45, .16, -.45); rustle(9.9, .9, .10, 0)
-    for at, g, f0, p in ((10.35, .03, 1350, -.3), (10.8, .02, 1700, .2)): plate_hit(at, g, f0, p, .05)       # settling
-    press(11.55, .7, .11, .1, 1.5); press(12.7, 1.3, .10, 0, 1.5); creak(12.8, .8, .07, 0); rustle(14.6, 1.4, .05, 0)      # snow under the back of his helmet as his head turns
+    # a knee gives and is caught; then nothing catches him
+    cloth(2.85, .6, .38, -.2); creak(2.95, .5, .15, -.1); plate_hit(3.12, .045, 980, -.2, .05); rustle(FOLD_R[0]-.1, .9, .22, 0); cloth(FAIL, .8, .62, 0); creak(FOLD_L[0], .5, .20, .1); plate_hit(4.78, .045, 1320, .2, .05)
+    press(KNEE_DOWN_R, .50, .62, .15, 1.2); plate_hit(KNEE_DOWN_R+.03, .10, 690, .2, .07); press(KNEE_DOWN_L, .52, .52, -.18, 1.2); plate_hit(KNEE_DOWN_L+.03, .075, 930, -.2, .06); rustle(KNEE_DOWN_R-.03, .7, .24, 0)
+    cloth(TOPPLE, .8, .60, .2); press(HAND_R, .42, .46, .45); plate_hit(HAND_R+.03, .065, 1080, .4, .05); press(HIP, .70, .62, .2, 1.5); plate_hit(HIP+.04, .075, 620, .2, .07); rustle(HIP, .8, .22, .1)
+    cloth(6.2, .9, .62, .1); creak(6.3, .5, .18, .1); press(SHOULDER, .95, .82, .25, 1.7); plate_hit(SHOULDER+.04, .10, 560, .3, .09); plate_hit(SHOULDER+.15, .045, 1180, .1, .05); press(HEAD, .75, .52, .05, 1.8); plate_hit(HEAD+.04, .045, 740, 0, .08); press(HAND_L, .40, .24, -.45); rustle(6.9, 1.0, .20, 0)
+    for at, g, f0, p in ((7.42, .035, 1350, -.3), (7.75, .022, 1700, .2), (8.35, .015, 1500, -.1)): plate_hit(at, g, f0, p, .05)       # settling
+    press(7.65, .7, .16, .1, 1.5); press(9.35, 1.3, .12, 0, 1.5); press(10.6, 1.2, .09, 0, 1.5); creak(10.4, .8, .06, 0); rustle(14.4, 1.4, .05, 0)      # snow under the back of his helmet as his head turns
     A = np.stack([hp(lp(A[:, 0], 3600, 1), 110), hp(lp(A[:, 1], 3600, 1), 110)], 1)
 
     mix = W*.80+S+pan(B*.86, 0)+A*1.45
     ir = np.stack([hp(noise(int(1.6*SR)), 300)*np.exp(-np.arange(int(1.6*SR))/(.35*SR)) for _ in (0, 1)], 1); ir /= np.sqrt((ir**2).sum(0)); wet = np.stack([fftconvolve(A[:, c]+.12*B, ir[:, c])[:N] for c in (0, 1)], 1); mix += wet*.05
-    mix *= np.clip(t/.35, 0, 1)[:, None]*np.interp(t, [0, DURATION-1.0, DURATION], [1, 1, .0])[:, None]**.8
+    mix *= np.clip((t-FIRST_FRAME/FPS)/.25, 0, 1)[:, None]*np.interp(t, [0, DURATION-1.0, DURATION], [1, 1, .0])[:, None]**.8
     mix = mix*(.052/np.sqrt((mix**2).mean())); mix = np.tanh(mix/.7)*.7          # a quiet track: nothing is pushed against the ceiling
     wavfile.write(path, SR, (mix*32767).astype(np.int16))

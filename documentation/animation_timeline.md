@@ -1,31 +1,38 @@
 # Animation timeline
 
-19.5 seconds at 24 fps, one continuous take.
+One continuous take at 24 fps. The clock runs from 0 to 19.5 seconds, but the film opens at 0.7 s (`start_seconds` in
+`project_config.json`), so it lasts 18.8 seconds. The stretch before that only gives him momentum. All times below are on that clock.
 
-The knight does not perform a fall. He runs out of strength while trying to stay upright, and lies down more than he crashes.
+He does not perform a fall and he does not lie down carefully. His legs stop holding him, and from then on weight decides.
 
 | Time | Beat | What happens |
 |---|---|---|
-| 0-2.5 s | **Walking** | Two halting steps. He looks down at three arrows in his breastplate, one hand resting on a shaft. |
-| 2.5-4.2 s | **Losing balance** | He sways further each time. At 3.1 s his left knee gives, he catches it, and saves himself with one short step. |
-| 4.2-5.8 s | **Sinking** | His legs fold unevenly: a little, a brief hold, then further. The right knee reaches the snow at 5.2 s, the left at 5.8 s. |
-| 5.8-6.9 s | **Kneeling** | He settles back onto his heels, head hanging. His hand slips off the shaft onto his thigh. |
-| 6.9-7.9 s | **Listing** | His weight drifts to his right. The hand finds the snow close beside him. |
-| 7.9-8.6 s | **Propped** | The arm holds him, trembling, and slowly folds. His hip slides off his heels into the snow. |
-| 8.6-10 s | **Lying down** | He rolls back over the arm. Shoulder (9.4 s) and helmet (9.8 s) sink into the snow. |
-| 10-14 s | **Finding the view** | Tilted sky. A weak movement of the head, then it slowly rolls upright towards the peaks. |
-| 10.8-14.4 s | **Last light** | Low sun reaches the slope around him. |
-| 14-19.5 s | **The view** | Arrows against the peaks, pines on both sides, mist, snowfall. The last breath begins at 16.55 s; then he is still. |
+| 0.7-2.4 s | **Looking down** | A last halting step. Three arrows in his breastplate, one snapped off, his hand beside it. |
+| 2.4-4.2 s | **Trying to stay up** | He lifts his head for something to steady himself by. At 3.1 s his left knee gives, he catches it and saves himself with one short step. |
+| 4.4-5.4 s | **The legs fail** | His head drops. The pelvis sinks, speeding up; the right knee hits the snow at 5.17 s, the left at 5.31 s. The torso follows and folds. |
+| 5.4-6.1 s | **Tipping** | No pause on his knees: he slides off his heels to the right. The right hand reaches for the snow (5.92 s) and does not hold him. The left only lags behind. |
+| 6.1-7.1 s | **Down** | Hip 6.08 s, shoulder 6.66 s, helmet 6.98 s, left hand 7.06 s. He rolls onto his back. |
+| 7.1-9 s | **Disorientation** | Limbs settle, snow hangs in the air, sight is blurred and briefly doubled. |
+| 9-13 s | **The view returns** | The flurry lets go. His head slowly rolls upright and the mountains come out of the haze. Low sun reaches the slope. |
+| 13-19.5 s | **Stillness** | Peaks, mist, thin snowfall. The last breath begins at 16.45 s. |
+
+## Wind, haze and sight
+
+| | Before | During the fall | After |
+|---|---|---|---|
+| Wind (`animation/weather.py`) | breeze, one short gust at 2.3 s | rises from 4.4 s, strongest 6.1-7 s | falls away until about 11 s |
+| Air | haze over the far view | drifting powder hides the mountains | clears slowly until the end |
+| Sight (`animation/vision.py`) | clear, edges soften from 3 s | focus lost at each contact | steadies; focus still drifts now and then |
 
 ## Where timing lives
 
-`src/animation/collapse.py` holds what he *tries* to do: steps, moments of contact, weight, lean, gaze, breaths and light.
-`src/animation/strength.py` turns that into what his failing body *does*: joints follow late and weakly, carry past their mark, and
-his balance is a simulated, delayed struggle against tipping over. Hand poses are in `src/animation/body.py`. Camera, snow, blood,
-cords, breath vapour and most sounds follow from these. Wind and a few armour sounds have their own times in
-`src/audio/soundscape.py`.
+`src/animation/collapse.py` holds the performance: steps, moments of contact, weight, lean, gaze, breaths and light.
+`src/animation/strength.py` turns it into movement. While he can still act, joints follow late and weakly. After `FAIL`, pelvis and
+torso speed up until the snow stops them, and the head is a weight on a passive neck: `LIMP` says how far it merely hangs.
+Hand poses are in `src/animation/body.py`. Camera, snow, blood, cords, breath vapour and sound follow from these.
 
 ## Limits that keep it believable
 
-`tests/check_body.py` fails if his head sinks faster than 1 m/s, turns faster than 110 degrees per second or is jolted by more than
-0.6 g, or if a hand moves faster than 1.2 m/s.
+`tests/check_body.py` measures his centre of mass, head and hands. It fails if the fall is too gentle to be a falling body as well as
+if it is too violent: his weight must sink at 0.8-1.6 m/s, his head must be jolted by 0.5-1.4 g, and while he goes down his gaze may
+not stray more than 50 degrees from his own chest. It also fails if a hand passes through an arrow, the armour or a leg.

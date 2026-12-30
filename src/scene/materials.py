@@ -109,9 +109,9 @@ def leather(name='GloveLeather', dark=(.020, .012, .008), light=(.060, .036, .02
     N.out(N('BsdfPrincipled', {'Base Color': N.mix(N.step(N.noise(P, 60, 7, .7), .30, .70), dark+(1,), light+(1,)), 'Roughness': .52, 'Normal': bmp}).outputs[0]); return m
 
 
-def arrow_wood():
-    m, N = new_material('AshShaft'); P = N('TexCoord').outputs['Object']; g = N.noise(N.map(P, (1500, 1500, 13)), 1., 4, .55); d = N.noise(P, 30, 4)
-    c = N.mix(N.step(g, .25, .78), (.215, .128, .064, 1), (.40, .262, .145, 1)); c = N.mix(N.math('MULTIPLY', N.step(d, .5, .68), .6), c, (.075, .046, .028, 1))
+def arrow_wood(name='AshShaft', dark=(.215, .128, .064), light=(.40, .262, .145)):
+    m, N = new_material(name); P = N('TexCoord').outputs['Object']; g = N.noise(N.map(P, (1500, 1500, 13)), 1., 4, .55); d = N.noise(P, 30, 4)
+    c = N.mix(N.step(g, .25, .78), dark+(1,), light+(1,)); c = N.mix(N.math('MULTIPLY', N.step(d, .5, .68), .6), c, (.075, .046, .028, 1))
     z = N('SeparateXYZ', {0: P}).outputs[2]; c = N.mix(N.step(N.math('ADD', z, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 130, 3), .5), .05)), .040, .012), c, (.045, .004, .003, 1))
     N.out(N('BsdfPrincipled', {'Base Color': c, 'Roughness': .52, 'Normal': N('Bump', {'Strength': .18, 'Distance': .0003, 'Height': g}).outputs[0]}).outputs[0]); return m
 

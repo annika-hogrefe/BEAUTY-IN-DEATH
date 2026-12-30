@@ -11,7 +11,7 @@ output/cache/<quality>; add --rebuild to run them again.
 """
 import argparse, os, shutil, subprocess, sys
 
-from utils.helpers import CONFIG, FRAME_COUNT, ROOT, cache_path, project_path
+from utils.helpers import CONFIG, FIRST_FRAME, FRAME_COUNT, ROOT, cache_path, project_path
 
 # stage -> the file that shows it is finished (None: decides for itself)
 STAGES = {'terrain': 'terrain.npz', 'sky': 'sky.exr', 'landscape': 'distance.exr', 'atmosphere': 'panorama.exr', 'sound': 'sound.wav', 'frames': None, 'hold': 'hold.exr', 'finish': None}
@@ -50,7 +50,7 @@ def run_stage(stage, quality, frames=None):
         from animation.camera import HOLD_CUT
         from rendering.render_setup import render_frames
         last = HOLD_CUT+16 if q['separate_final_hold'] else FRAME_COUNT      # overlap for the invisible blend into the hold
-        scene, update = knight_scene(quality); render_frames(scene, frames or range(0, last, q['frame_step']), folder, update)
+        scene, update = knight_scene(quality); render_frames(scene, frames or range(FIRST_FRAME, last, q['frame_step']), folder, update)
     elif stage == 'hold':
         from rendering.render_setup import render_hold
         if q['separate_final_hold']: scene, update = knight_scene(quality, hold=True); render_hold(scene, hold, update)

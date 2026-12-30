@@ -3,6 +3,7 @@
 Both are closed-form functions of time, so any frame can be computed on its own."""
 import numpy as np
 from animation.collapse import IMPACTS
+from animation.weather import carried, TOWARDS
 from scene.layout import BODY_TO_WORLD, snow_height, to_world
 
 _rng = np.random.default_rng(77)
@@ -27,19 +28,20 @@ POWDER_RADIUS = _rng.lognormal(np.log(.00085), .55, len(PT)).clip(.0004, .0045);
 FT, FP, FV = _burst(70, .8, 1.3, .20); _flife = _rng.uniform(1.0, 3.2, len(FT)); _fsize = _rng.uniform(.035, .08, len(FT))
 
 
-def _fly(t, t0, p, v, wind, drag):
-    s = np.maximum(t-t0, 0)[:, None]; return p+v*(1-np.exp(-drag*s))/drag+wind*np.maximum(s-.12, 0)
+def _fly(t, t0, p, v, wind, drag, light):
+    """Thrown, braked by the air, sinking, and carried off by the wind; `light` is how much of the wind reaches it close to the ground."""
+    s = np.maximum(t-t0, 0)[:, None]; blown = np.maximum(carried(t)-carried(t0+.08), 0)[:, None]; return p+v*(1-np.exp(-drag*s))/drag+wind*np.maximum(s-.12, 0)+light*blown*TOWARDS
 
 
 def powder(ta, tb):
     """Positions at two moments and apparent radius of the grains still in the air; they shrink away as they disperse."""
-    w = np.array([.16, -.10, -.20])+_drift; age = tb-PT; on = (age > 0) & (age < _life); return _fly(ta, PT, PP, PV, w, 4.2)[on], _fly(tb, PT, PP, PV, w, 4.2)[on], (POWDER_RADIUS*np.maximum(1-age/_life, 0)**.6)[on]
+    w = np.array([0, 0, -.20])+_drift; age = tb-PT; on = (age > 0) & (age < _life); return _fly(ta, PT, PP, PV, w, 4.2, .34)[on], _fly(tb, PT, PP, PV, w, 4.2, .34)[on], (POWDER_RADIUS*np.maximum(1-age/_life, 0)**.6)[on]
 
 
 def puffs(t):
     """Position, radius and opacity of the soft clouds of finest snow."""
     age = t-FT; on = (age > 0) & (age < _flife); u = age/_flife
-    return _fly(t, FT, FP, FV, np.array([.17, -.08, -.03]), 3.0)[on], (_fsize*(1+2.6*np.maximum(age, 0)**.6))[on], (np.minimum(1, age/.05)*np.maximum(1-u, 0)**1.6*.13)[on]
+    return _fly(t, FT, FP, FV, np.array([0, 0, .02]), 3.0, .26)[on], (_fsize*(1+2.6*np.maximum(age, 0)**.6))[on], (np.minimum(1, age/.05)*np.maximum(1-u, 0)**1.6*.13)[on]
 
 
 def clumps(t):

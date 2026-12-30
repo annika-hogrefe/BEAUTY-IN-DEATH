@@ -1,6 +1,7 @@
 {
   "project_name": "THREE ARROWS",
   "duration_seconds": 19.5,
+  "start_seconds": 0.7,
   "fps": 24,
   "output": { "width": 1920, "height": 1080, "aspect_ratio": "16:9", "orientation": "landscape", "format": "mp4" },
   "render_engine": "CYCLES",
@@ -29,7 +30,15 @@
     "battle_smoke":  { "enabled": true, "amount": 0.65 },
     "snowfall":      { "enabled": true, "amount": 1.0 },
     "ash":           { "enabled": true, "amount": 1.0 },
-    "breath_vapour": { "enabled": true, "amount": 1.0 }
+    "breath_vapour": { "enabled": true, "amount": 1.0 },
+    "aerial_haze":   { "enabled": true, "amount": 1.0 },
+    "drifting_snow": { "enabled": true, "amount": 1.0 },
+    "snowstorm":     { "enabled": true, "amount": 1.0 }
+  },
+  "vision": {
+    "peripheral_softness": { "enabled": true, "amount": 1.0 },
+    "focus_drift":         { "enabled": true, "amount": 1.0 },
+    "disturbance":         { "enabled": true, "amount": 1.0 }
   },
   "camera_realism": {
     "motion_blur":    { "enabled": true, "shutter": 0.5 },

@@ -31,10 +31,21 @@ Highlight roll-off comes from Blender's AgX view transform.
 | Snowfall | 1.0 | Real 3D flakes with motion streaks |
 | Ash | 1.0 | A few dark flecks among the snow |
 | Breath vapour | 1.0 | Follows his breathing |
+| Aerial haze | 1.0 | Between him and the mountains, by true distance and height |
+| Drifting snow | 1.0 | Loose snow streaming over the ground with the wind |
+| Snowstorm | 1.0 | The flurry during the fall: powder, driven flakes, a few large ones close by |
 
-There are no embers, because there is no fire in this scene. Haze between the mountains is part of the landscape itself.
+There are no embers, because there is no fire in this scene.
 
-## 3. `camera_realism`
+## 3. `vision`: what his eyes still manage
+
+| Effect | Setting | Purpose |
+|---|---|---|
+| Peripheral softness | 1.0 | Edges of sight blur and darken slightly as he weakens |
+| Focus drift | 1.0 | Focus wanders, is lost during the fall and steadies again |
+| Disturbance | 1.0 | Short loss of focus and a faint double image after each jolt |
+
+## 4. `camera_realism`
 
 | Effect | Setting | Purpose |
 |---|---|---|
@@ -46,7 +57,7 @@ Impacts are part of the performance in `src/animation/collapse.py`.
 
 ## Changing something
 
-Compositor and atmosphere values only need the finishing stage: `python src/main.py preview --stage finish`. Changes to
+Compositor, atmosphere and vision values only need the finishing stage: `python src/main.py preview --stage finish`. Changes to
 `camera_realism` need new frames.
 
 `film_look.py` also works in other Blender 5 projects: `import film_look; film_look.apply(bpy.context.scene)`.

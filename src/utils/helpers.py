@@ -11,6 +11,7 @@ with open(os.path.join(ROOT, 'project_config.json')) as _f:
 FPS = CONFIG['fps']
 DURATION = CONFIG['duration_seconds']
 FRAME_COUNT = round(FPS*DURATION)
+FIRST_FRAME = round(FPS*CONFIG['start_seconds'])          # the film opens here; the movement before it only gives him momentum
 
 
 def project_path(kind, *parts):
