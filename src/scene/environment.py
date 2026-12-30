@@ -3,6 +3,7 @@
 It is real geometry, but it is kilometres away and his head moves by centimetres, so one panorama serves every frame."""
 import bpy, os
 import numpy as np
+from numba import njit, prange
 from scipy.ndimage import gaussian_filter, map_coordinates, spline_filter
 from rendering import render_setup
 from scene.layout import EYE_Z, PLATE_EL, PLATE_YAW
@@ -55,7 +56,7 @@ def build_landscape(scene, quality):
     me = mesh('Mountains', V, F, [MT])
     a = me.attributes.new('steep', 'FLOAT', 'POINT'); a.data.foreach_set('value', samp(SL, gx, gy).astype(np.float32).ravel())
     a = me.attributes.new('dist', 'FLOAT', 'POINT'); a.data.foreach_set('value', RR.astype(np.float32).ravel())
-    sc.collection.objects.link(bpy.data.objects.new('Mountains', me))
+    mo = bpy.data.objects.new('Mountains', me); mo['grid'] = (nr, na); sc.collection.objects.link(mo)
     V = np.array([[-5000, 500, 0], [5000, 500, 0], [5000, 8000, 0], [-5000, 8000, 0]], float); sc.collection.objects.link(bpy.data.objects.new('FrozenLake', mesh('FrozenLake', V, np.array([[0, 1, 2, 3]]), [MI])))
 
     # pine forest
@@ -118,14 +119,41 @@ def render_panorama(quality, distances=False):
     render_setup.configure_panorama(scene, CONFIG['quality'][quality]); scene.render.film_transparent = True      # the sky is composited later, so clouds can drift
     if not distances:
         render_setup.render_to(scene, cache_path('landscape.exr', quality)); return
+    ground = ground_distance(scene.objects['Mountains'], scene.render.resolution_x, scene.render.resolution_y)
+    for n in ('Mountains', 'FrozenLake'): o = scene.objects[n]; me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)          # the whole scene does not fit into 16 GB at final quality
     m, N = new_material('Distance'); d = N('VectorMath', {0: N('NewGeometry').outputs['Position'], 1: (0, 0, EYE_Z)}, operation='DISTANCE').outputs['Value']
     N('OutputMaterial', {0: N('Emission', {0: (1, 1, 1, 1), 1: N('Math', {0: d, 1: 1000.}, operation='DIVIDE').outputs[0]}).outputs[0]})
-    cy = scene.cycles; scene.view_layers[0].material_override = m; scene.render.film_transparent = True; cy.samples = 12; cy.use_denoising = False; cy.use_adaptive_sampling = False; cy.max_bounces = 0; sun.hide_render = True
-    # ground and trees one after the other, because the whole scene does not fit into 16 GB at final quality; the nearer one wins
-    ground = [o for o in scene.objects if o.name in ('Mountains', 'FrozenLake')]; trees = [o for o in scene.objects if o.name.startswith('Pine')]; parts = []
-    for name, hidden in (('trees', ground), ('ground', trees)):
-        for o in ground+trees: o.hide_render = o.hide_viewport = o in hidden
-        part = cache_path(f'distance_{name}.exr', quality)
-        render_setup.render_to(scene, part); d = read_exr(part); k = [q for q in d if q.endswith('Combined.R')][0][:-1]; parts.append((d[k+'R'].astype(np.float32), d[k+'A'].astype(np.float32))); os.remove(part)
-    (tr, ta), (gr, ga) = parts; km = lambda c, a: np.where(a > .001, c/np.maximum(a, .001), 1e6); front = (km(tr, ta) <= km(gr, ga)); keep = np.where(front, 1-ta, 0)
-    colour = np.where(front, tr+gr*keep, gr+tr*(1-ga)); alpha = np.where(front, ta+ga*keep, ga+ta*(1-ga)); out = np.stack([colour]*3+[alpha], -1).astype(np.float32); write_exr(cache_path('distance.exr', quality), out)
+    cy = scene.cycles; scene.view_layers[0].material_override = m; cy.samples = 12; cy.use_denoising = False; cy.use_adaptive_sampling = False; cy.max_bounces = 0; sun.hide_render = True
+    part = cache_path('distance_trees.exr', quality)
+    if not os.path.exists(part): render_setup.render_to(scene, part)
+    d = read_exr(part); k = [q for q in d if q.endswith('Combined.R')][0][:-1]; join_nearest((d[k+'R'], d[k+'A']), ground, cache_path('distance.exr', quality)); os.remove(part)
+
+
+def ground_distance(mountains, W, H, sub=(3, 4)):
+    """Coverage-weighted distance in km and coverage of terrain and lake for every pixel of the panorama. The terrain is a polar grid around his
+    eyes, so every direction needs only its own column of heights: the first point that rises above the line of sight is what he sees."""
+    nr, na = mountains['grid']; co = np.empty(nr*na*3, np.float32); mountains.data.vertices.foreach_get('co', co); co = co.reshape(nr, na, 3); x, y, z = co[..., 0], co[..., 1], co[..., 2]
+    z = np.where((np.abs(x) <= 5000) & (y >= 500) & (y <= 8000), np.maximum(z, 0), z)          # the ice
+    az = np.arctan2(x[0], y[0]).astype(np.float64); az = np.linspace(az[0], az[-1], na) if np.all(np.diff(az) > 0) else np.unwrap(az)
+    (a0, a1), (e0, e1) = np.radians(PLATE_YAW), np.radians(PLATE_EL); km, cover = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    _sight(z.astype(np.float32), np.hypot(x[:, 0], y[:, 0]).astype(np.float64), az, a0, a1, e0, e1, EYE_Z, *sub, km, cover); return km, cover
+
+
+@njit(parallel=True)
+def _sight(z, r, az, a0, a1, e0, e1, eye, sx, sy, km, cover):
+    H, W = km.shape; nr, na = z.shape; share = 1/(sx*sy)
+    for c in prange(W):
+        s = np.empty(nr); top = np.empty(nr)
+        for i in range(sx):
+            f = (a0+(c+(i+.5)/sx)/W*(a1-a0)-az[0])/(az[-1]-az[0])*(na-1); j = min(max(int(f), 0), na-2); f -= j; m = -1e9
+            for k in range(nr): s[k] = (z[k, j]*(1-f)+z[k, j+1]*f-eye)/r[k]; m = max(m, s[k]); top[k] = m
+            for p in range(H*sy):
+                e = np.tan(e1-(p+.5)/(H*sy)*(e1-e0)); k = np.searchsorted(top, e)
+                if k == 0 or k == nr: continue
+                g = (e-s[k-1])/(s[k]-s[k-1]); q = r[k-1]+(r[k]-r[k-1])*g; km[p//sy, c] += q*np.sqrt(1+e*e)/1000*share; cover[p//sy, c] += share
+
+
+def join_nearest(a, b, path):
+    """Lay two coverage-weighted distance images over each other, the nearer one in front."""
+    (ar, aa), (br, ba) = a, b; far = lambda c, w: np.where(w > .001, c/np.maximum(w, .001), 1e6); front = far(ar, aa) <= far(br, ba)
+    colour = np.where(front, ar+br*(1-aa), br+ar*(1-ba)); alpha = np.where(front, aa+ba*(1-aa), ba+aa*(1-ba)); write_exr(path, np.stack([colour]*3+[alpha], -1).astype(np.float32), half=False)
