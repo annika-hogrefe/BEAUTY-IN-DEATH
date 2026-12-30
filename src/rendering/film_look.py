@@ -12,12 +12,14 @@ DEFAULTS = {
     'lens_distortion': {'enabled': True, 'amount': 0.012},
     'chromatic_aberration': {'enabled': True, 'amount': 0.0035},
     'bloom': {'enabled': True, 'amount': 0.10, 'threshold': 0.9, 'size': 0.55},
-    'vignette': {'enabled': True, 'amount': 0.22},
+    'vignette': {'enabled': True, 'amount': 0.34},
     'exposure': {'enabled': True, 'stops': -0.95},
     'colour': {'enabled': True, 'saturation': 0.74, 'shadows': [0.92, 1.0, 1.06], 'highlights': [1.03, 1.0, 0.95]},
     'contrast': {'enabled': True, 'amount': 1.38, 'pivot': 0.18, 'toe': 0.018},
     'grain': {'enabled': True, 'amount': 0.028},
 }
+
+VIGNETTE_SHAPE, VIGNETTE_FROM, VIGNETTE_TO = 3., .45, 1.2          # as fractions of the way from the centre to an edge
 
 
 def _settings(config):
@@ -59,8 +61,10 @@ def build(config=None):
     f = frame('Lens distortion'); n = node('CompositorNodeLensdist', f, Image=img, Distortion=math('MULTIPLY', at['Lens distortion amount'], -1., f), Fit=True); img = switch('Lens distortion', img, n.outputs[0], f)
     f = frame('Chromatic aberration'); n = node('CompositorNodeLensdist', f, Image=img, Dispersion=at['Chromatic aberration amount'], Fit=True); img = switch('Chromatic aberration', img, n.outputs[0], f)
     f = frame('Bloom'); n = node('CompositorNodeGlare', f, Image=img, Type='Bloom', Quality='High', Threshold=s['bloom']['threshold'], Smoothness=.6, Clamp=True, Maximum=6., Strength=at['Bloom amount'], Size=s['bloom']['size'], Tint=(1., .93, .86, 1.)); img = switch('Bloom', img, n.outputs[0], f)
-    f = frame('Vignette'); c = node('CompositorNodeImageCoordinates', f, -300, Image=img); r = vec('LENGTH', vec('MULTIPLY', vec('SUBTRACT', c.outputs['Normalized'], (.5, .5, 0), f), (1.55, 1.25, 0), f), None, f)
-    fall = N('ShaderNodeMapRange'); fall.parent = f; fall.location = (x[0], -300); x[0] += 170; fall.interpolation_type = 'SMOOTHSTEP'; L(r, fall.inputs[0]); fall.inputs[1].default_value = .35; fall.inputs[2].default_value = 1.15
+    f = frame('Vignette'); c = node('CompositorNodeImageCoordinates', f, -300, Image=img); xy = N('ShaderNodeSeparateXYZ'); xy.parent = f; xy.location = (x[0], -300); x[0] += 170; L(vec('ABSOLUTE', vec('MULTIPLY', vec('SUBTRACT', c.outputs['Normalized'], (.5, .5, 0), f), (2., 2., 0), f), None, f), xy.inputs[0])
+    # a rounded frame, not a circle: 1 at the middle of all four edges, slightly more in the corners
+    r = math('POWER', math('ADD', math('POWER', xy.outputs[0], VIGNETTE_SHAPE, f), math('POWER', xy.outputs[1], VIGNETTE_SHAPE, f), f), 1/VIGNETTE_SHAPE, f)
+    fall = N('ShaderNodeMapRange'); fall.parent = f; fall.location = (x[0], -300); x[0] += 170; fall.interpolation_type = 'SMOOTHSTEP'; L(r, fall.inputs[0]); fall.inputs[1].default_value = VIGNETTE_FROM; fall.inputs[2].default_value = VIGNETTE_TO
     v = vec('SCALE', img, math('SUBTRACT', 1., math('MULTIPLY', fall.outputs[0], at['Vignette amount'], f), f), f); img = switch('Vignette', img, v, f)
     f = frame('Exposure'); n = node('CompositorNodeExposure', f, Image=img, Exposure=at['Exposure stops']); img = switch('Exposure', img, n.outputs[0], f)
     f = frame('Colour: cool shadows, slightly warm highlights'); b = node('CompositorNodeRGBToBW', f, -300, Image=img); w = N('ShaderNodeMapRange'); w.parent = f; w.location = (x[0], -300); x[0] += 170; w.interpolation_type = 'SMOOTHSTEP'; L(b.outputs[0], w.inputs[0]); w.inputs[1].default_value = .06; w.inputs[2].default_value = .95

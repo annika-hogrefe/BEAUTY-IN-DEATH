@@ -14,7 +14,7 @@ same node group.
 | Lens distortion | 0.012 | Slight curvature of a real lens |
 | Chromatic aberration | 0.0035 | Barely visible colour fringe at the edges |
 | Bloom | 0.10, above 0.9 | Bright clouds and snow bleed a little |
-| Vignette | 0.22 | Corners fall off gently |
+| Vignette | 0.34 | Falls off smoothly and equally towards all four edges, slightly more in the corners |
 | Exposure | -0.95 stops | Overcast, not bright |
 | Colour | saturation 0.74 | Cool shadows, slightly warm highlights |
 | Contrast | 1.38, toe 0.018 | Deep blacks. The toe keeps detail in dark armour |
@@ -41,7 +41,7 @@ There are no embers, because there is no fire in this scene.
 
 | Effect | Setting | Purpose |
 |---|---|---|
-| Peripheral softness | 1.0 | Edges of sight blur and darken slightly as he weakens |
+| Peripheral softness | 1.0 | Edges of sight blur as he weakens, and darken a little more around the fall |
 | Focus drift | 1.0 | Focus wanders, is lost during the fall and steadies again |
 | Disturbance | 1.0 | Short loss of focus and a faint double image after each jolt |
 

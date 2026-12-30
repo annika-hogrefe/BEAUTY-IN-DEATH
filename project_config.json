@@ -19,7 +19,7 @@
     "lens_distortion":      { "enabled": true, "amount": 0.012 },
     "chromatic_aberration": { "enabled": true, "amount": 0.0035 },
     "bloom":                { "enabled": true, "amount": 0.10, "threshold": 0.9, "size": 0.55 },
-    "vignette":             { "enabled": true, "amount": 0.22 },
+    "vignette":             { "enabled": true, "amount": 0.34 },
     "exposure":             { "enabled": true, "stops": -0.95 },
     "colour":               { "enabled": true, "saturation": 0.74, "shadows": [0.92, 1.0, 1.06], "highlights": [1.03, 1.0, 0.95] },
     "contrast":             { "enabled": true, "amount": 1.38, "pivot": 0.18, "toe": 0.018 },

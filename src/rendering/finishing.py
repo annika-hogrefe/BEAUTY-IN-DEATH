@@ -14,6 +14,14 @@ from utils.helpers import CONFIG, DURATION, FIRST_FRAME, FPS, FRAME_COUNT, cache
 from utils.noise import grid
 
 
+LAKE_LIGHT = .36          # the ice gains this much light at the end. Without it the dark lake reads as a shadow along the bottom edge
+
+
+def over_the_lake(az, el, km, t):
+    """0 to 1: the valley floor with the frozen lake, as the haze above it parts."""
+    climb = np.clip(km*np.tan(np.clip(el, -1.2, 1.2)), -.6, 4); return float(smooth(10.5, 15.5, t))*np.exp(-((az-.03)/.34)**4)*smooth(.05, .30, -climb)*smooth(.6, 1.3, km)
+
+
 class FarView:
     """The landscape panorama with drifting clouds and slowly changing mist, seen through any camera."""
     def __init__(self, quality):
@@ -27,9 +35,10 @@ class FarView:
         px = ((az-a0)/(a1-a0)*W-.5).astype(np.float32), ((e1-el)/(e1-e0)*H-.5).astype(np.float32); get = lambda im: cv2.remap(im, *px, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         land = np.maximum(get(self.land), 0); u = np.clip(t/DURATION, 0, 1)*2; i = min(int(u), 1); u -= i; u = u*u*(3-2*u); mist = get(self.mist[i])*(1-u)+get(self.mist[i+1])*u
         h_, w_ = self.sky.shape[:2]; sky = cv2.remap(self.sky, (((az-.0011*t)/(2*np.pi)+.5)*w_-.5).astype(np.float32), ((.5-el/np.pi)*h_-.5).astype(np.float32), cv2.INTER_CUBIC)
-        solid = np.clip(land[..., 3:], 0, 1); near, far_, airy = self.air(az, el, np.maximum(get(self.km), 0)**2, t, w, h)
+        solid = np.clip(land[..., 3:], 0, 1); km = np.maximum(get(self.km), 0)**2; near, far_, airy = self.air(az, el, km, t, w, h)
         land = land[..., :3]*(1-near)+airy*near*solid; sky = sky*(1-far_)+airy*far_
-        return (land+sky*(1-solid))*mist[..., 3:]+mist[..., :3]*(1-near*solid*.6)
+        lit = 1+LAKE_LIGHT*cv2.GaussianBlur(over_the_lake(az, el, km, t).astype(np.float32), (0, 0), h*.004)[..., None]*solid
+        return ((land+sky*(1-solid))*mist[..., 3:]+mist[..., :3]*(1-near*solid*.6))*lit
 
     def air(self, az, el, km, t, w, h):
         """Haze between him and the mountains, denser low down and in drifting banks between the ridges. Returns how much of the land and of
@@ -40,7 +49,7 @@ class FarView:
         deep = np.clip(km*.55, 0, 3.999); bank = 0
         for i in range(5): each = up(np.clip(.70+2.6*grid(A*2.6-u*2.2+i*3.7, E*13+u, t*.030, 4, 0), .12, 2.2)); g = np.clip(1-np.abs(deep-i), 0, 1); bank = bank+each*g*g*(3-2*g)
         wisp = up(np.clip(.9+1.2*grid(A*8-u*6, E*34, t*.07, 4, 0), .3, 1.7)); dens = np.maximum(.27*lay*bank*wisp, 0)
-        part = float(smooth(10.5, 15.5, t))*.85*np.exp(-((az-.03)/.34)**4)*smooth(.05, .30, -climb)*smooth(.6, 1.3, km); dens = dens*(1-part)          # it parts over the frozen lake, and the ice mirrors the mountains
+        dens = dens*(1-.85*over_the_lake(az, el, km, t))          # it parts over the frozen lake, and the ice mirrors the mountains
         hide = 1-np.exp(-k*dens*np.minimum(km, 7)-.55*(k > 1.3)*(k-1.3)*np.minimum(km*3, 1)); sky = np.clip(k*.42*np.exp(-np.maximum(el, 0)/.105)*np.maximum(bank, 0)+.30*max(0, k-1.3), 0, .93)
         W_ = self.horizon.shape[1]; glow = cv2.remap(self.horizon, (((az-.0011*t)/(2*np.pi)+.5)*W_-.5).astype(np.float32), np.zeros_like(az, np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         return hide.clip(0, .97)[..., None].astype(np.float32), sky[..., None].astype(np.float32), (.55*np.array([.40, .455, .545], np.float32)+.45*glow).astype(np.float32)
@@ -146,6 +155,7 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
         f = (1-np.exp(-depth*.115*amount('ground_fog'))).astype(np.float32); f = cv2.resize(cv2.GaussianBlur(f, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]
         glow = float(np.interp(t, LIGHT_ARRIVES, [0, 1])); return im*(1-f)+f*(np.array([.50, .555, .64], np.float32)+glow*np.array([.17, .06, -.02], np.float32))
     away = np.hypot((np.arange(W)-W/2+.5)/(W/2), ((np.arange(H)-H/2+.5)/(H/2))[:, None]*.86).astype(np.float32); rim = smooth(.42, 1.22, away).astype(np.float32)
+    frame_ = smooth(.45, 1.2, ((np.abs(np.arange(W)-W/2+.5)/(W/2))**3+(np.abs(np.arange(H)-H/2+.5)/(H/2))[:, None]**3)**(1/3)).astype(np.float32)          # same shape as the vignette
     def through_his_eyes(im, t):
         """Defocus that grows towards the edge of sight, a drifting focus, and for a moment after a jolt two images that do not meet."""
         im = im.astype(np.float32); dx, dy, share = vision.double_image(t)
@@ -156,7 +166,7 @@ def finish(quality, frames_dir, out, size, hold=None, sound=None, only=None, png
             pos = np.interp(want, steps, np.arange(len(steps))).astype(np.float32)
             for i_, a_ in enumerate(stack): out += a_*np.clip(1-np.abs(pos-i_), 0, 1)[..., None]
             im = out
-        return im*(1-vision.dimmed_edges(t)*rim)[..., None]
+        return im*(1-vision.dimmed_edges(t)*frame_)[..., None]
     grade = Grader(size, CONFIG['film_look'], project_path('cache', quality, f'film_look_{os.getpid()}'))
     still = load(hold) if hold else None
     def from_still(R):
