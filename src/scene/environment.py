@@ -9,7 +9,7 @@ from scene.layout import EYE_Z, PLATE_EL, PLATE_YAW
 from scene.lighting import light_landscape
 from scene.materials import forest_material, ice_material, terrain_material
 from scene.pines import conifer, conifer_close
-from utils.helpers import CONFIG, cache_path, new_material
+from utils.helpers import CONFIG, cache_path, new_material, read_exr, write_exr
 from utils.noise import grid
 
 
@@ -121,4 +121,11 @@ def render_panorama(quality, distances=False):
     m, N = new_material('Distance'); d = N('VectorMath', {0: N('NewGeometry').outputs['Position'], 1: (0, 0, EYE_Z)}, operation='DISTANCE').outputs['Value']
     N('OutputMaterial', {0: N('Emission', {0: (1, 1, 1, 1), 1: N('Math', {0: d, 1: 1000.}, operation='DIVIDE').outputs[0]}).outputs[0]})
     cy = scene.cycles; scene.view_layers[0].material_override = m; scene.render.film_transparent = True; cy.samples = 12; cy.use_denoising = False; cy.use_adaptive_sampling = False; cy.max_bounces = 0; sun.hide_render = True
-    render_setup.render_to(scene, cache_path('distance.exr', quality))
+    # ground and trees one after the other, because the whole scene does not fit into 16 GB at final quality; the nearer one wins
+    ground = [o for o in scene.objects if o.name in ('Mountains', 'FrozenLake')]; trees = [o for o in scene.objects if o.name.startswith('Pine')]; parts = []
+    for name, hidden in (('trees', ground), ('ground', trees)):
+        for o in ground+trees: o.hide_render = o.hide_viewport = o in hidden
+        part = cache_path(f'distance_{name}.exr', quality)
+        render_setup.render_to(scene, part); d = read_exr(part); k = [q for q in d if q.endswith('Combined.R')][0][:-1]; parts.append((d[k+'R'].astype(np.float32), d[k+'A'].astype(np.float32))); os.remove(part)
+    (tr, ta), (gr, ga) = parts; km = lambda c, a: np.where(a > .001, c/np.maximum(a, .001), 1e6); front = (km(tr, ta) <= km(gr, ga)); keep = np.where(front, 1-ta, 0)
+    colour = np.where(front, tr+gr*keep, gr+tr*(1-ga)); alpha = np.where(front, ta+ga*keep, ga+ta*(1-ga)); out = np.stack([colour]*3+[alpha], -1).astype(np.float32); write_exr(cache_path('distance.exr', quality), out)

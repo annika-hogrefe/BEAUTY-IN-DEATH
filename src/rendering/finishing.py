@@ -56,7 +56,7 @@ class FarView:
 
 
 def _rgba(d):
-    k = [q for q in d if q.endswith('Combined.R')][0][:-1]; return np.stack([d[k+c] for c in 'RGBA'], -1).astype(np.float32)
+    k = [q for q in d if q == 'R' or q.endswith('Combined.R')][0][:-1]; return np.stack([d[k+c] for c in 'RGBA'], -1).astype(np.float32)
 
 
 def load(p):
