@@ -1,4 +1,4 @@
-# THREE ARROWS
+# BEAUTY IN DEATH 
 
 A short widescreen film made entirely with Blender and Python, seen through the eyes of a dying knight.
 
