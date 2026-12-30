@@ -35,11 +35,15 @@ so nothing can drift apart.
 - **Arms and legs** use two-bone IK. Bones never stretch and the wrist is limited to 48 degrees.
 - **Walking.** Feet are planted first, then the pelvis is carried from foot to foot, as low as the legs require. Planted feet do
   not slide.
-- **Falling.** From `TOPPLE` on, nothing holds the pelvis up. It drops, trunk and legs roll after it, and hand, hip, shoulder and
-  helmet strike in turn. The camera only rides along: lying on his back is where the body ends up, not a new camera position.
+- **Failing strength.** The tables in `collapse.py` are intentions. `strength.py` integrates them as heavy, damped body parts pulled by
+  muscles whose strength fades, and simulates his balance as an unstable stick with reflexes that arrive 0.16 s late.
+- **Sinking.** Each leg folds in its own time. The right knee carries him alone until the left one lands.
+- **Lying down.** From `TOPPLE` on, his hips slide off his heels, one arm props him and folds, and hip, shoulder and helmet settle in
+  turn. The camera only rides along: lying on his back is where the body ends up, not a new camera position.
 - **Fingers** close joint by joint and stop where they would touch the breastplate or a shaft.
-- **Impacts** send damped shocks through pelvis, chest, head and arrows.
+- **Contacts** pass on only a small, damped give. Deep snow takes most of it.
 - `tests/check_body.py` measures clipping of both arms against chest, shafts and legs, and checks sliding feet, bone lengths, neck bend and speed.
+  It also fails if the collapse becomes violent: limits for head speed, turn, jolt and hand speed are at its end.
 
 ## Snow
 

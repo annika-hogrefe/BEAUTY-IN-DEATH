@@ -13,13 +13,13 @@ from utils.helpers import FPS, FRAME_COUNT, new_object
 from utils.noise import grid
 
 CELL, HALF, CENTRE = .006, 2.2, to_world(np.array([.15, -.25, 0]))[:2]          # carving grid, metres, world
-STAGES = sorted([0.]+[q for _, a, b, *_ in C.STEPS for q in (a+.12, b-.14, b+.02)]+[C.KNEES-.5, C.KNEES-.12, C.KNEES+.02, C.KNEES+.3, 4.95, 5.15, 5.30, 5.42, 5.48, 5.54, 5.60, 5.68, 5.76, 5.84, 5.92, 6.02, 6.12, 6.22, 6.34, 6.46, 6.54, 6.64, 6.85, 7.4])     # snow shapes stored as shape keys
+STAGES = sorted([0.]+[q for _, a, b, *_ in C.STEPS for q in (a+.12, b-.14, b+.02)]+[4.75, 5.05, 5.16, 5.26, 5.45, 5.65, 5.80, 6.05, 6.60, 7.10, 7.40, 7.65, 7.77, 7.86, 7.96, 8.08, 8.20, 8.32, 8.46, 8.64, 8.84, 9.02, 9.18, 9.32, 9.44, 9.56, 9.70, 9.84, 10.0, 10.2, 10.5, 11.0])     # snow shapes stored as shape keys
 
 # where and when blood falls: from the wounds as he walks and kneels
 def _drops():
     rng = np.random.default_rng(9); o = []
-    for t in np.r_[np.sort(rng.uniform(-.3, 4.0, 30)), np.sort(rng.uniform(4.45, 5.25, 14))]:
-        J = solve(round(max(float(t), -1.), 3)); p = J['chest'][0]+J['chest'][1]@np.array([rng.normal(0, .055), .17, -.17+rng.normal(0, .04)]); o.append((t+(.42 if t < 4.2 else .30), p[0]+rng.normal(0, .015), p[1]+rng.normal(.03, .03)))
+    for t in np.r_[np.sort(rng.uniform(-.3, 4.6, 30)), np.sort(rng.uniform(5.3, 7.5, 16))]:
+        J = solve(round(max(float(t), -1.), 3)); p = J['chest'][0]+J['chest'][1]@np.array([rng.normal(0, .055), .17, -.17+rng.normal(0, .04)]); o.append((t+(.42 if t < 4.8 else .30), p[0]+rng.normal(0, .015), p[1]+rng.normal(.03, .03)))
     return o
 
 

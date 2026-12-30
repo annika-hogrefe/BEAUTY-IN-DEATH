@@ -58,5 +58,6 @@ leaning in from both sides, and a large sky.
 
 ## Sound
 
-Heavy breath heard from inside a helmet, shifting plate, a fading heartbeat, mountain wind and soft snowfall. Breathing
-weakens as the landscape opens up. No dialogue and no music.
+Close, slightly laboured breath heard from inside a helmet, wool and mail shifting, a rare quiet clink, understated wind and soft
+snowfall. The fall is never announced: contacts are muffled pressure in snow, without low-frequency hits, and stay below his breath.
+Breathing weakens as the landscape opens up. No heartbeat, no dialogue and no music.

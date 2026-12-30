@@ -1,6 +1,6 @@
 {
   "project_name": "THREE ARROWS",
-  "duration_seconds": 19,
+  "duration_seconds": 19.5,
   "fps": 24,
   "output": { "width": 1920, "height": 1080, "aspect_ratio": "16:9", "orientation": "landscape", "format": "mp4" },
   "render_engine": "CYCLES",

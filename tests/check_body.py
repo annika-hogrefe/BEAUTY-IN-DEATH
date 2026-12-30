@@ -78,4 +78,8 @@ print('least clearance, millimetres:')
 for n, (v, t) in least.items(): bad = v < -.012; fail += bad; print(f'  {n:28s}{v*1000:6.0f} at {t:5.2f} s {"  <-- TOUCHES" if bad else ""}')
 print('fastest turn of the eyes %.0f deg/s at %.2f s' % max(turn))
 print('largest neck bend', '%.0f deg at %.1f s' % max(neck)); print('top speeds (m/s):', {k: f'{v:.1f} at {t:.2f}s' for k, (v, t) in jump.items()})
+# he runs out of strength, he does not crash: limits for head and hands over the whole film
+eye = np.array([solve(round(fr/FPS, 6))['eye'][0] for fr in range(FRAME_COUNT)]); jolt = np.linalg.norm(np.diff(eye, 2, axis=0), axis=1)*FPS**2/9.81
+for name, value, limit in (('head speed, m/s', jump['eye'][0], 1.0), ('head turn, deg/s', max(turn)[0], 110), ('head jolt, g', jolt.max(), .6), ('hand speed, m/s', max(jump['hand_r'][0], jump['hand_l'][0]), 1.2)):
+    bad = value > limit; fail += bad; print(f'{name:18s}{value:7.2f} (limit {limit}) {"  <-- TOO VIOLENT" if bad else ""}')
 sys.exit(bool(fail))

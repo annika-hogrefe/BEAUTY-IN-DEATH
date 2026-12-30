@@ -10,7 +10,7 @@ with open(os.path.join(ROOT, 'project_config.json')) as _f:
     CONFIG = json.load(_f)
 FPS = CONFIG['fps']
 DURATION = CONFIG['duration_seconds']
-FRAME_COUNT = int(FPS*DURATION)
+FRAME_COUNT = round(FPS*DURATION)
 
 
 def project_path(kind, *parts):
