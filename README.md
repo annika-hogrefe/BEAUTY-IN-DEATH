@@ -57,7 +57,7 @@ to render.
     python src/main.py preview --rebuild          # discard cached results first
     python src/main.py preview --blend            # save an editable .blend in blender/
 
-To check the performance for clipping without rendering: `python tests/check_body.py`.
+To check the performance for clipping without rendering: `python tests/check_body.py`. To confirm that all twelve image techniques are in use: `python tests/check_techniques.py`.
 
 Results already in the cache are reused, so an interrupted render continues where it stopped. **After changing code or
 settings, use `--rebuild`**, or delete the affected files in `output/cache/<quality>/`.

@@ -49,7 +49,7 @@
   "quality": {
     "preview": {
       "output_size": [1280, 720], "render_size": [640, 360], "frame_step": 1,
-      "samples": 8, "noise_threshold": 0.1, "subsurface_snow": false,
+      "samples": 8, "noise_threshold": 0.1, "subsurface_snow": true,
       "panorama_pixels_per_degree": 12, "panorama_samples": 24,
       "separate_final_hold": false
     },

@@ -68,6 +68,25 @@ position-based chains that collide with chest, legs, shafts and snow.
   applied before the grade, and never hides the movement: switch `atmosphere` and `vision` off in the config to check the bare animation.
 - Near snow is real geometry and melts into the panorama between about 9 and 17 m, softened by depth-aware ground fog.
 
+## The twelve image techniques
+
+`python tests/check_techniques.py` builds the scene and confirms that each one feeds the picture.
+
+| | Technique | Where it shows | Code |
+|---|---|---|---|
+| 1 | Procedural noise | snow, steel, cloth, rock, clouds, mist | `scene/materials.py`, `utils/noise.py` |
+| 2 | Normal maps | wind crust on the snow, engraving on the armour | `scene/surface_maps.py` |
+| 3 | Roughness map | glossy crust against loose snow; worn and greasy steel | `scene/surface_maps.py`, `scene/materials.py` |
+| 4 | Ambient occlusion | dirt and darkness where plates overlap, blue shade in hollows of the snow | `N.occlusion` in `utils/helpers.py` |
+| 5 | HDRI sky | light and reflections come from the film's own 360-degree HDR sky and landscape | `scene/sky.py`, `scene/lighting.py` |
+| 6 | Soft shadows | a wide, veiled sun | `veiled_sun` in `scene/lighting.py` |
+| 7 | Planar reflection | the flat ice of the lake mirrors the peaks; ray-traced | `ice_material` in `scene/materials.py` |
+| 8 | Subsurface scattering | light travels inside the snow | `near_snow` in `scene/materials.py` |
+| 9 | Particles | snowfall, flurry, powder, clumps | `rendering/finishing.py`, `animation/spray.py` |
+| 10 | Volumetric light | sunbeams through cloud gaps, crossing the valley at the end | `march` in `scene/atmosphere.py` |
+| 11 | Motion blur | body, camera, far view and flakes | `shutter` in `animation/camera.py` |
+| 12 | Colour grade | the whole picture | `rendering/film_look.py` |
+
 ## Good to know
 
 - Flying snow, cords and cloth are shaped per frame by Python. An exported `.blend` shows them in their starting state. Snowfall,

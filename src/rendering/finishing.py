@@ -40,6 +40,7 @@ class FarView:
         deep = np.clip(km*.55, 0, 3.999); bank = 0
         for i in range(5): each = up(np.clip(.70+2.6*grid(A*2.6-u*2.2+i*3.7, E*13+u, t*.030, 4, 0), .12, 2.2)); g = np.clip(1-np.abs(deep-i), 0, 1); bank = bank+each*g*g*(3-2*g)
         wisp = up(np.clip(.9+1.2*grid(A*8-u*6, E*34, t*.07, 4, 0), .3, 1.7)); dens = np.maximum(.27*lay*bank*wisp, 0)
+        part = float(smooth(10.5, 15.5, t))*.85*np.exp(-((az-.03)/.34)**4)*smooth(.05, .30, -climb)*smooth(.6, 1.3, km); dens = dens*(1-part)          # it parts over the frozen lake, and the ice mirrors the mountains
         hide = 1-np.exp(-k*dens*np.minimum(km, 7)-.55*(k > 1.3)*(k-1.3)*np.minimum(km*3, 1)); sky = np.clip(k*.42*np.exp(-np.maximum(el, 0)/.105)*np.maximum(bank, 0)+.30*max(0, k-1.3), 0, .93)
         W_ = self.horizon.shape[1]; glow = cv2.remap(self.horizon, (((az-.0011*t)/(2*np.pi)+.5)*W_-.5).astype(np.float32), np.zeros_like(az, np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         return hide.clip(0, .97)[..., None].astype(np.float32), sky[..., None].astype(np.float32), (.55*np.array([.40, .455, .545], np.float32)+.45*glow).astype(np.float32)

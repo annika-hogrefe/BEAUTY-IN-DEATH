@@ -2,6 +2,7 @@
 import os
 import bpy
 from character.ornament import TILE, scrollwork
+from scene.surface_maps import engraving_normal, snow_maps
 from utils.helpers import new_material, project_path
 
 
@@ -32,13 +33,13 @@ def ice_material():
     m, N = new_material('FrozenLake'); P = N('NewGeometry').outputs['Position']
     def noise(s, d, r=.55, v=P): return N('TexNoise', {'Vector': v, 'Scale': s, 'Detail': d, 'Roughness': r}).outputs[0]
     wind = N('Mapping', {0: P, 2: (0, 0, .5), 3: (1, .33, 1)}).outputs[0]
-    cov = N('MapRange', {0: noise(.0046, 9, .62, wind), 1: .505, 2: .60}, interpolation_type='SMOOTHSTEP').outputs[0]
+    cov = N('MapRange', {0: noise(.0046, 9, .62, wind), 1: .575, 2: .66}, interpolation_type='SMOOTHSTEP').outputs[0]
     warp = N('VectorMath', {0: P, 1: N('VectorMath', {0: N('TexNoise', {'Vector': P, 'Scale': .01, 'Detail': 4}).outputs[1], 1: (70, 70, 0)}, operation='MULTIPLY').outputs[0]}, operation='ADD').outputs[0]
     cr = N('TexVoronoi', {'Vector': warp, 'Scale': .0036}, feature='DISTANCE_TO_EDGE').outputs[0]
     cf = N('MapRange', {0: cr, 1: 0., 2: .010, 3: .42, 4: 0.}).outputs[0]
     f = N('Math', {0: cov, 1: cf}, operation='MAXIMUM').outputs[0]
-    nr = N('Bump', {'Strength': .05, 'Distance': .3, 'Height': noise(.08, 4)}).outputs[0]
-    ice = N('BsdfPrincipled', {'Base Color': (.030, .060, .080, 1), 'Roughness': .10, 'IOR': 1.40, 'Specular IOR Level': .9, 'Normal': nr})
+    nr = N('Bump', {'Strength': .025, 'Distance': .3, 'Height': noise(.08, 4)}).outputs[0]
+    ice = N('BsdfPrincipled', {'Base Color': (.030, .060, .080, 1), 'Roughness': .035, 'IOR': 1.40, 'Specular IOR Level': .9, 'Normal': nr})
     snow = N('BsdfPrincipled', {'Base Color': (.76, .81, .87, 1), 'Roughness': .6})
     N('OutputMaterial', {0: N('MixShader', {0: f, 1: ice.outputs[0], 2: snow.outputs[0]}).outputs[0]}); return m
 
@@ -70,8 +71,8 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     for i, (rot, s) in enumerate((((.3, .2, .5), 1.), ((1.1, .4, 2.1), 1.2), ((.2, 1.3, 1.2), .8))):
         q = N.noise(N.map(N.map(P, (1, 1, 1), rot), (900*s, 14, 260*s)), 1., 2, .5); hs.append(N.step(q, .665, .73))
     scr = N.math('MAXIMUM', N.math('MAXIMUM', hs[0], hs[1]), hs[2]); scr = N.math('MULTIPLY', scr, N.step(N.noise(P, 21, 3), .42, .6))
-    cav = N('NewGeometry').outputs['Pointiness']
-    grime = N.math('MAXIMUM', N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .55)), .80, 1.02), N.step(cav, .497, .47))
+    cav = N('NewGeometry').outputs['Pointiness']; open_ = N.occlusion(.030)          # dirt collects and light dies where plates overlap
+    grime = N.math('MAXIMUM', N.math('MULTIPLY', N.step(open_, .62, .22), .85), N.math('MAXIMUM', N.step(N.math('ADD', big, N.math('MULTIPLY', mid, .55)), .80, 1.02), N.step(cav, .497, .47)))
     burn = N.step(N.noise(P, 8, 4, .55), .36, .66); col = N.mix(burn, (.125*dark, .125*dark, .130*dark, 1), (.35*dark, .355*dark, .365*dark, 1)); col = N.mix(grime, col, (.050, .040, .034, 1)); col = N.mix(scr, col, (.68, .70, .73, 1))
     rust = N.step(N.math('ADD', N.math('MULTIPLY', grime, .4), N.noise(P, 46, 7, .7)), .86, 1.02); col = N.mix(N.math('MULTIPLY', rust, .75), col, (.115, .048, .022, 1))
     ro = N.math('ADD', N.math('ADD', .33, N.math('MULTIPLY', mid, .22)), N.math('MULTIPLY', grime, .26)); met = N.math('SUBTRACT', 1., N.math('MULTIPLY', rust, .8))
@@ -87,7 +88,9 @@ def steel(name, wounds=False, lo=.93, dark=1., amt=1.):
     col = N.mix(brass, col, gold); col = N.mix(N.math('MULTIPLY', high, .28), col, N.mix(brass, (.62, .64, .68, 1), (.84, .66, .34, 1))); col = N.mix(N.math('MULTIPLY', ground, .70), col, (.034, .030, .028, 1))
     ro = N.math('ADD', ro, N.math('ADD', N.math('MULTIPLY', film, .16), N.math('MULTIPLY', N.math('SUBTRACT', smear, .5), .34)))
     ro = N.math('ADD', ro, N.math('SUBTRACT', N.math('MULTIPLY', ground, .30), N.math('MULTIPLY', high, .10)))
-    lift = N.math('ADD', N.math('MULTIPLY', brass, .0010), N.math('MULTIPLY', N.math('MULTIPLY', panel, rel), .0018)); bmp = N('Bump', {'Strength': 1., 'Distance': 1., 'Height': lift, 'Normal': bmp}).outputs[0]
+    carved = N.normal_map(engraving_normal(), N.math('MULTIPLY', panel, 1.6)); worn = N('VectorMath', {0: N('VectorMath', {0: bmp, 1: carved}, operation='ADD').outputs[0]}, operation='NORMALIZE').outputs[0]
+    lift = N.math('ADD', N.math('MULTIPLY', brass, .0010), N.math('MULTIPLY', panel, .0006)); bmp = N('Bump', {'Strength': 1., 'Distance': 1., 'Height': lift, 'Normal': worn}).outputs[0]
+    shade = N.step(open_, .10, .80, .42, 1.); col = N.mix(shade, (0, 0, 0, 1), col)
     b = N('BsdfPrincipled', {'Base Color': col, 'Metallic': met, 'Roughness': ro, 'Normal': bmp}); sh = frost(N, b.outputs[0], P, lo, amt)
     if wounds:
         w = N('Attribute', attribute_name='wound').outputs['Fac']; bl = N('Attribute', attribute_name='blood').outputs['Fac']; bf = N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 160, 4), .5), .5)), .30, .62)
@@ -126,11 +129,13 @@ def feather(name, a, b):
 
 
 def near_snow(subsurface=True):
+    normal, rough = snow_maps()
     m, N = new_material('NearSnow'); P = N('NewGeometry').outputs['Position']; d = N('Attribute', attribute_name='rad').outputs['Fac']; bl = N('Attribute', attribute_name='blood').outputs['Fac']
-    h = N.math('ADD', N.math('MULTIPLY', N.noise(P, 26, 8, .62), .9), N.math('MULTIPLY', N.noise(P, 240, 4, .6), .22)); bmp = N('Bump', {'Strength': .75, 'Distance': .012, 'Height': h}).outputs[0]
+    h = N.math('ADD', N.math('MULTIPLY', N.noise(P, 26, 8, .62), .9), N.math('MULTIPLY', N.noise(P, 240, 4, .6), .22)); bmp = N('Bump', {'Strength': .60, 'Distance': .012, 'Height': h, 'Normal': N.normal_map(normal, 1.4)}).outputs[0]
     cr = N('TexVoronoi', {'Vector': P, 'Scale': 900.}, feature='F1'); sp = N.math('MULTIPLY', N.step(N('SeparateXYZ', {0: cr.outputs['Color']}).outputs[0], .93, .97), N.step(d, 3., .8))
     c = N.mix(N.math('MULTIPLY', N.noise(P, 5, 5), .30), SNOW, (.66, .73, .82, 1)); c = N.mix(N.step(N.math('ADD', bl, N.math('MULTIPLY', N.math('SUBTRACT', N.noise(P, 190, 4), .5), .7)), .35, .75), c, (.16, .008, .008, 1))
-    s = N('BsdfPrincipled', {'Base Color': c, 'Roughness': N.mix(sp, (.62, .62, .62, 1), (.12, .12, .12, 1)), 'Subsurface Weight': .35 if subsurface else 0., 'Subsurface Radius': (.012, .018, .026), 'Subsurface Scale': 1., 'Specular IOR Level': .35, 'Normal': bmp}).outputs[0]
+    c = N.mix(N.step(N.occlusion(.16), .15, .95), N('MixRGB', {0: 1., 1: c, 2: (.60, .68, .80, 1)}, blend_type='MULTIPLY').outputs[0], c)          # hollows and footprints: blue, darker
+    grain = N.image(rough, N('UVMap', uv_map='UVMap').outputs[0]); s = N('BsdfPrincipled', {'Base Color': c, 'Roughness': N.math('ADD', N.math('MULTIPLY', sp, -.45), grain), 'Subsurface Weight': .35 if subsurface else 0., 'Subsurface Radius': (.012, .018, .026), 'Subsurface Scale': 1., 'Specular IOR Level': .35, 'Normal': bmp}).outputs[0]
     N.out(s, ((.76, .81, .87), 0., .7)); return m
 
 

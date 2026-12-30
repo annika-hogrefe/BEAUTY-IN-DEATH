@@ -13,8 +13,8 @@ He does not perform a fall and he does not lie down carefully. His legs stop hol
 | 5.4-6.1 s | **Tipping** | No pause on his knees: he slides off his heels to the right. The right hand reaches for the snow (5.92 s) and does not hold him. The left only lags behind. |
 | 6.1-7.1 s | **Down** | Hip 6.08 s, shoulder 6.66 s, helmet 6.98 s, left hand 7.06 s. He rolls onto his back. |
 | 7.1-9 s | **Disorientation** | Limbs settle, snow hangs in the air, sight is blurred and briefly doubled. |
-| 9-13 s | **The view returns** | The flurry lets go. His head slowly rolls upright and the mountains come out of the haze. Low sun reaches the slope. |
-| 13-19.5 s | **Stillness** | Peaks, mist, thin snowfall. The last breath begins at 16.45 s. |
+| 9-13 s | **The view returns** | The flurry lets go. His head slowly rolls upright and the mountains come out of the haze. Low sun reaches the slope and sends beams across the valley. |
+| 13-19.5 s | **Stillness** | The haze parts over the frozen lake, which mirrors the peaks. Thin snowfall. The last breath begins at 16.45 s. |
 
 ## Wind, haze and sight
 

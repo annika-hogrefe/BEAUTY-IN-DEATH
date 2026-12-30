@@ -8,6 +8,7 @@ from animation.body import solve
 from character import rigging as R
 from scene.layout import snow_height, to_world
 from scene.materials import blood_in_snow, litter, near_snow
+from scene.surface_maps import SNOW_TILE
 from utils.geometry import gridmesh, join, tube
 from utils.helpers import FPS, FRAME_COUNT, new_object
 from utils.noise import grid
@@ -72,7 +73,7 @@ def build_snow_bed(subsurface=True):
     r = np.r_[.0005, .02, np.geomspace(.05, 24, 860)]; a = np.linspace(0, 2*np.pi, 1200, endpoint=False); AA, RR = np.meshgrid(a, r); gx, gy = centre[0]+RR*np.cos(AA), centre[1]+RR*np.sin(AA); gz = snow_height(gx, gy)
     at = lambda d, x, y, o=1: map_coordinates(d, [(np.asarray(y)-y0)/CELL, (np.asarray(x)-x0)/CELL], order=o, mode='constant')
     P = np.stack([gx, gy, gz], -1); V, F = gridmesh(P, True); SN = near_snow(subsurface); far = np.hypot(gx, gy)
-    ob = new_object('SnowBed', (V, F[:, ::-1]), SN, attrs=dict(rad=far, blood=np.zeros(gx.shape))); ob.shape_key_add(name='Untouched'); blocks = []
+    ob = new_object('SnowBed', (V, F[:, ::-1]), SN, attrs=dict(rad=far, blood=np.zeros(gx.shape)), uv=V[:, :2]/SNOW_TILE); ob.shape_key_add(name='Untouched'); blocks = []
     for k, d in enumerate(D):
         s = ob.shape_key_add(name=f'Stage{k}'); W = V.copy(); W[:, 2] += at(d, gx, gy).ravel(); s.data.foreach_set('co', W.astype(np.float32).ravel()); blocks.append(s)
     for fr in range(-1, FRAME_COUNT+1):

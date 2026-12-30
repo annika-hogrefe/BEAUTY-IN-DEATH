@@ -6,7 +6,7 @@ import os
 import cv2
 import numpy as np
 
-TILE = .145                       # one repeat of the scrollwork, metres
+from utils.helpers import UV_METRES as TILE          # one repeat of the scrollwork, metres
 
 
 def scrollwork(path, n=1536):
